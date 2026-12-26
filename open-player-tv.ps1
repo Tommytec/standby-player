@@ -4,6 +4,15 @@
 # Modes: tv = TV fullscreen, window = normal window, chrome = your usual Chrome profile.
 Add-Type -AssemblyName System.Windows.Forms
 
+# Start minimized to the taskbar: click its icon when you want the options
+Add-Type -Namespace Win32 -Name ConsoleWindow -MemberDefinition @"
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern System.IntPtr GetConsoleWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+"@
+[Win32.ConsoleWindow]::ShowWindow([Win32.ConsoleWindow]::GetConsoleWindow(), 6) | Out-Null
+
 $folder = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $folder
 $configFile = Join-Path $folder "player-mode.txt"
