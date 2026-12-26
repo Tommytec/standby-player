@@ -1,0 +1,7 @@
+# Local browser profile, saved mode and secrets: never publish these
+chrome-standby/
+player-mode.txt
+cookies.txt
+*.log
+.DS_Store
+Thumbs.db
