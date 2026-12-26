@@ -1,4 +1,4 @@
-# StandBy Player TV
+# StandBy Player
 
 A fullscreen now-playing display for a TV used as an extra monitor, with a
 clean professional standby style. Music keeps playing on your Spotify Connect
