@@ -1,0 +1,202 @@
+      /* =====================================================================
+         LYRICS, APPLE MUSIC STYLE (from player_web_animaz.html)
+         Same as the reference, with one deliberate omission: the word
+         being sung does NOT lift/jump. Words stay on their baseline and
+         only the bright fill travels through them.
+         ===================================================================== */
+      @keyframes duo-out { to { opacity: 0; transform: translateY(-18px); filter: blur(9px); } }
+      @keyframes dots-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.14; } }
+      @keyframes vt-lyrics-in { from { opacity: 0; transform: translateX(7%); filter: blur(18px); } }
+      @keyframes vt-lyrics-out { to { opacity: 0; transform: translateX(7%); filter: blur(18px); } }
+
+      /* Every lyric line is its own animated object: JS drives `translate`
+         with one spring per line (cascade), CSS drives `scale` (active line
+         at full size, the others slightly smaller, anchored at the text's
+         left edge). Only down-scaling from full size, so text stays crisp
+         and never re-rasterises at the end of a move. */
+      .lyric-line {
+        position: relative; padding: 10px 16px; margin: 0 -16px; border-radius: 22px; cursor: pointer;
+        transform-origin: 16px 50%;
+        scale: var(--ls, 0.92);
+        transition: scale 0.9s var(--ease-out) var(--sd, 0ms), background-color 0.35s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .lyric-line.is-current { --ls: 1; }
+      .lyric-line.near { will-change: translate, scale; }
+      @media (hover: hover) { .lyric-line:hover { background: rgba(255,255,255,0.07); } }
+      .lyric-line:active { background: rgba(255,255,255,0.11); }
+
+      /* The light halo behind the active line, and the blur on the
+         others, are driven by two registered properties instead of by
+         swapping the whole filter value. A filter list whose
+         drop-shadow colour is a color-mix() does not interpolate
+         reliably: the halo used to flip on in one frame, right as the
+         line settled. Registered <length>/<number> properties always
+         interpolate, so JS only sets the targets (--lyric-blur,
+         --lyric-halo) and the halo grows in with its blur radius and
+         strength easing together, starting the moment the line becomes
+         active and landing softly just after the spring does. The
+         filter itself never changes shape, so nothing can snap. */
+      @property --lyric-blur { syntax: "<length>"; inherits: false; initial-value: 3px; }
+      @property --lyric-halo { syntax: "<number>"; inherits: false; initial-value: 0; }
+      .lyric-line p {
+        --lyric-blur: 3px;
+        --lyric-halo: 0;
+        filter: blur(var(--lyric-blur))
+          drop-shadow(0 8px calc(8px + var(--lyric-halo) * 28px)
+            color-mix(in srgb, var(--accent) calc(var(--lyric-halo) * 38%), transparent));
+        transition: opacity 0.9s var(--ease-out),
+          --lyric-blur 0.9s var(--ease-out),
+          --lyric-halo 1.15s var(--ease-out);
+      }
+
+      /* Word fill: a soft-edged wipe travelling inside each word (gradient
+         clipped to the glyphs), instead of fading whole words. No lift:
+         the active word never moves, only its fill advances. */
+      .lyric-line .w, #duoCurrent .w, .duo-ghost .w {
+        display: inline-block; max-width: 100%; overflow-wrap: anywhere;
+        /* Expand the paint box for accents/descenders/glyph overhang
+           without changing layout: background-clip:text otherwise
+           clips parts of letters outside the inline-block box. */
+        padding: 0.1em 0.05em 0.16em; margin: -0.1em -0.05em -0.16em;
+        --p: 116%; --dim: 0.5;
+        color: transparent; -webkit-text-fill-color: transparent;
+        background-image: linear-gradient(90deg, #fff 0, #fff var(--p), rgba(255,255,255,var(--dim)) calc(var(--p) + 16%));
+        -webkit-background-clip: text; background-clip: text;
+      }
+
+      /* Instrumental breaks and intros: three dots that fill up and breathe. */
+      .lyric-line p.gap { padding-right: 0; }
+      .dots { display: inline-flex; align-items: center; gap: 0.3em; height: 1.3em; transform-origin: left center; animation: dots-breathe 3.6s ease-in-out infinite; }
+      .dots i { width: 0.34em; height: 0.34em; border-radius: 50%; background: #fff; opacity: 0.28; transition: opacity 0.3s ease; }
+
+      /* Player layout: the line that was sung floats away while the next
+         one rises in. */
+      #duoLyrics { position: relative; }
+      .duo-ghost {
+        position: absolute; left: 0; right: 0; top: 0; margin: 0; pointer-events: none;
+        font-size: clamp(1.3rem, 2.2vw, 1.7rem); line-height: 1.32; font-weight: 800; letter-spacing: -0.015em;
+        text-shadow: 0 2px 24px rgba(0,0,0,0.65);
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; padding: 0.06em 0.12em 0.16em 0;
+        animation: duo-out 0.6s cubic-bezier(0.4, 0, 0.8, 0.4) forwards;
+      }
+      html[data-hatch-target="tv"] .duo-ghost { font-size: 1.25rem; }
+
+      /* Same halo in the Player layout: it blooms in behind the new
+         line (blur radius and strength together) while the line rises,
+         instead of appearing once the entrance has finished. The
+         resting filter equals the animation's last frame, so the end
+         of the animation changes nothing. */
+      @keyframes duo-halo-in {
+        from { filter: drop-shadow(0 6px 4px color-mix(in srgb, var(--accent) 0%, transparent)); }
+        to { filter: drop-shadow(0 6px 28px color-mix(in srgb, var(--accent) 32%, transparent)); }
+      }
+      #duoCurrent {
+        filter: drop-shadow(0 6px 28px color-mix(in srgb, var(--accent) 32%, transparent));
+      }
+      #duoLyricInner.anim-lyric-in #duoCurrent { animation: duo-halo-in 1.15s var(--ease-out) both; }
+      @media (prefers-reduced-motion: reduce) {
+        .duo-ghost, .dots { animation: none !important; }
+        .lyric-line, .lyric-line p { transition-duration: 0.01s !important; }
+        #duoLyricInner.anim-lyric-in #duoCurrent { animation: none !important; }
+      }
+      /* ---------- Scena: the sung line, full screen ---------- */
+      #stageView { display: none; }
+      #app.layout-stage:not(.is-idle) #playerCol, #app.layout-stage:not(.is-idle) #lyricsPanel,
+      #app.layout-stage:not(.is-idle) #clockBig { display: none !important; }
+      #app.layout-stage:not(.is-idle) #stageView { display: block; position: relative; flex: 1; min-width: 0; }
+      /* Larger than the text area and feathered, so no glow ends on a hard edge. */
+      /* Full screen, so it needs no feathering mask (costly to composite on a TV). */
+      #stageScene, #stageFx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; }
+      #stageText { position: absolute; inset: 4% 2%; perspective: 900px; }
+      .st-line { position: absolute; inset: 0 8%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+        align-items: baseline; gap: 0 0.28em; font-weight: 900; line-height: 1.2; letter-spacing: -0.035em; text-align: center; perspective: 900px; }
+      .st-word { display: inline-block; white-space: nowrap; transform-style: preserve-3d; }
+      .st-ch { display: inline-block; white-space: pre; padding: 0.14em 0.03em 0.24em; margin: -0.14em -0.03em -0.24em; }
+      .st-hot { color: var(--accent); }
+      .st-outline .st-ch { color: transparent; -webkit-text-stroke: 0.022em #fff; text-shadow: 0 0 0.3em var(--accent); }
+      .st-outline .st-hot .st-ch { color: #fff; }
+      .st-neon .st-ch { text-shadow: 0 0 0.08em #fff, 0 0 0.3em var(--accent), 0 0 0.7em var(--accent); }
+      .st-stack { flex-direction: column; align-items: center; justify-content: center; flex-wrap: nowrap; line-height: 1.02; text-transform: uppercase; }
+      #app.stage-nonext #stageCaption { display: none; }
+      #stageCaption { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.45); }
+      /* No diagonal sheen, and no 3D intersection between the tilted cover
+         and its halo: that was the line sweeping across the artwork. */
+      .cover-sheen { display: none; }
+      #app.ambient #coverWrap { transform-style: flat; }
+      #coverHalo { z-index: 0; }
+      #coverBox { z-index: 1; }
+
+      /* Scena: optional dock with cover, progress bar and controls. */
+      #app.layout-stage { --cover-size: clamp(104px, 22vh, 240px); --title-size: clamp(1.2rem, 2.2vw, 1.8rem); --artist-size: 1rem; }
+      #app.layout-stage:not(.is-idle) #main { flex-direction: column; align-items: stretch; gap: 12px; }
+      #app.layout-stage:not(.is-idle) #stageView { min-height: 0; }
+      #app.layout-stage:not(.is-idle):is(.stage-cover, .stage-bar, .stage-controls) #playerCol {
+        display: flex !important; order: 2; flex: none; align-items: center; justify-content: center; gap: clamp(16px, 2.4vw, 32px); width: min(1100px, 100%); margin: 0 auto; }
+      #app.layout-stage #infoBlock { flex: 1; min-width: 0; }
+      #app.layout-stage :is(#duoLyrics, #volumeRow, #upcoming, #contextChipWrap, #clockRowLyrics, #clockRowDuo, #instrumentalNote) { display: none !important; }
+      #app.layout-stage:not(.stage-cover) :is(#coverWrap, #trackTitle, #artistName) { display: none; }
+      #app.layout-stage:not(.stage-bar) #progressBlock, #app.layout-stage:not(.stage-controls) #controls { display: none; }
+      #app.layout-stage #trackTitle, #app.layout-stage #artistName { overflow: hidden; }
+      #app.layout-stage #progressBlock { margin-top: 8px; }
+      #app.layout-stage #controls { justify-content: center; gap: 18px; padding-bottom: 0; }
+      #app.layout-stage #playBtn { width: 60px; height: 60px; }
+      .st-eco .st-ch { text-shadow: 0.05em 0.05em 0 color-mix(in srgb, var(--accent) 75%, transparent), 0.1em 0.1em 0 color-mix(in srgb, var(--accent) 40%, transparent), 0.15em 0.15em 0 color-mix(in srgb, var(--accent) 18%, transparent); }
+      .st-sfumato .st-ch { color: transparent; text-shadow: none; background: linear-gradient(180deg, #fff 30%, var(--accent) 90%); -webkit-background-clip: text; background-clip: text; }
+      .st-targhe { gap: 0.14em 0.16em; }
+      .st-targhe .st-word { background: #fff; color: #000; padding: 0 0.14em; border-radius: 0.12em; }
+      .st-targhe .st-word.st-hot { background: var(--accent); color: #000; }
+      .st-targhe .st-ch { text-shadow: none; }
+      .st-corsivo { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; letter-spacing: -0.01em; }
+      #stageText::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(closest-side, rgba(0,0,0,0.42), rgba(0,0,0,0.22) 55%, transparent); }
+      .st-bagliore .st-ch { text-shadow: 0 0 0.1em rgba(255,255,255,0.65), 0 0 0.35em var(--accent), 0 0 0.8em color-mix(in srgb, var(--accent) 60%, transparent); }
+      .st-insegna .st-ch, .st-lucciole .st-ch { text-shadow: 0 0 0.12em rgba(255,255,255,0.55), 0 0 0.45em var(--accent); }
+      .st-line .st-ch.st-emo { color: #fff !important; -webkit-text-fill-color: #fff; -webkit-text-stroke: 0; background: none; text-shadow: none; margin-left: 0.12em; font-size: 0.85em; font-style: normal; animation: emo-pop 1s var(--pop, 0ms) cubic-bezier(0.3, 1.5, 0.5, 1) backwards, emo-galleggia 2.8s ease-in-out infinite; }
+      .st-emo img, .st-emo canvas { width: 1.1em; height: 1.1em; vertical-align: -0.16em; }
+      @keyframes emo-pop { from { scale: 0; opacity: 0; } }
+      @keyframes emo-galleggia { 0%, 100% { translate: 0 0.06em; rotate: -8deg; } 50% { translate: 0 -0.12em; rotate: 8deg; } }
+      @keyframes emo-sale { 0%, 100% { translate: 0 0.08em; } 50% { translate: 0 -0.28em; } }
+      @keyframes emo-cade { 0%, 100% { translate: 0 -0.22em; rotate: -6deg; } 50% { translate: 0 0.14em; rotate: 6deg; } }
+      @keyframes emo-onda { 0%, 100% { translate: -0.12em 0.08em; rotate: -16deg; } 50% { translate: 0.12em -0.1em; rotate: 16deg; } }
+      @keyframes emo-vola { 0%, 100% { translate: -0.1em 0.1em; rotate: -10deg; } 50% { translate: 0.18em -0.24em; rotate: 6deg; } }
+      @keyframes emo-scoppia { 0%, 100% { scale: 1; rotate: -6deg; } 50% { scale: 1.28; rotate: 6deg; } }
+      .st-line .st-ch.st-emo[data-move="sale"] { animation-name: emo-pop, emo-sale; }
+      .st-line .st-ch.st-emo[data-move="cade"] { animation-name: emo-pop, emo-cade; }
+      .st-line .st-ch.st-emo[data-move="onda"] { animation-name: emo-pop, emo-onda; }
+      .st-line .st-ch.st-emo[data-move="vola"] { animation-name: emo-pop, emo-vola; }
+      .st-line .st-ch.st-emo[data-move="scoppia"] { animation-name: emo-pop, emo-scoppia; }
+      .st-copertina .st-ch { color: transparent; text-shadow: none; background-image: linear-gradient(rgba(255,255,255,0.35), rgba(255,255,255,0.35)), var(--stage-cover); background-size: cover; background-attachment: fixed; background-position: center; -webkit-background-clip: text; background-clip: text; }
+      @media (prefers-reduced-motion: reduce) { .st-line .st-ch.st-emo { animation: none; } }
+      .st-rilievo .st-ch { text-shadow: 0.012em 0.012em 0 var(--accent), 0.024em 0.024em 0 var(--accent), 0.036em 0.036em 0 color-mix(in srgb, var(--accent) 75%, #000), 0.048em 0.048em 0 color-mix(in srgb, var(--accent) 60%, #000), 0.06em 0.06em 0 color-mix(in srgb, var(--accent) 45%, #000); }
+      /* Cover shown with the title, leaves softly when the lyrics start. */
+      #stageArt { position: absolute; left: 0; right: 0; top: 3%; margin: 0 auto; height: 52%; aspect-ratio: 1; object-fit: cover; border-radius: 28px;
+        box-shadow: 0 30px 80px rgba(0,0,0,0.6); pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-14%) scale(0.82); filter: blur(18px);
+        transition: opacity 1.4s cubic-bezier(0.65, 0, 0.3, 1), transform 1.8s cubic-bezier(0.65, 0, 0.3, 1), filter 1.4s ease, visibility 0s linear 1.8s; }
+      #stageArt.on { opacity: 1; visibility: visible; transform: none; filter: blur(0);
+        transition: opacity 1.2s ease, transform 1.6s cubic-bezier(0.22, 1, 0.36, 1), filter 1.2s ease, visibility 0s; }
+      #stageText { transform-origin: 50% 50%; will-change: transform; }
+      .st-line { will-change: transform; }
+      .st-line { transition: transform 1.8s cubic-bezier(0.65, 0, 0.3, 1); }
+      .st-line.st-intro { transform: translateY(29%); }
+      @media (prefers-reduced-motion: reduce) { #stageArt { transform: none; filter: none; } }
+      .st-lift { display: inline-block; transform: translateZ(0); transform-style: preserve-3d; }
+      .st-lift .st-word, .st-lift .st-ch { will-change: auto; backface-visibility: visible; }
+      .st-lift .st-ch { transition: color 0.3s ease; }
+      /* Scena styles: Calma / Concerto / Cinema, chorus motif, new looks */
+      #app.stage-cinema #stageView::before, #app.stage-cinema #stageView::after { content:""; position:absolute; left:-4vw; right:-4vw; height:7vh; background:#000; z-index:5; pointer-events:none; transition:transform 1.2s cubic-bezier(0.32,0.72,0,1); }
+      #app.stage-cinema #stageView::before { top:-4vh; } #app.stage-cinema #stageView::after { bottom:-4vh; }
+      #app.stage-cinema .st-line { letter-spacing:-0.015em; }
+      .st-chorus { text-transform:uppercase; }
+      .st-inchiostro .st-ch { color:transparent; background:radial-gradient(circle at 50% 60%, #fff 20%, var(--accent) 90%); -webkit-background-clip:text; background-clip:text; }
+      .st-acqua .st-ch { color:transparent; background:linear-gradient(180deg,#fff 45%,var(--accent) 130%); -webkit-background-clip:text; background-clip:text; text-shadow:0 0.32em 0.18em color-mix(in srgb,var(--accent) 45%,transparent); }
+      .st-fuoco .st-ch { color:#fff; text-shadow:0 -0.04em 0.12em #ffb347,0 -0.12em 0.35em #ff6a00,0 -0.22em 0.7em color-mix(in srgb,var(--accent) 70%,transparent); }
+      .st-specchio .st-ch { text-shadow:0 0.38em 0.12em rgba(255,255,255,0.28); }
+      .st-glitch .st-ch { text-shadow:-0.035em 0 rgba(255,45,117,0.85),0.035em 0 rgba(45,226,255,0.85); }
+      .st-costellazione .st-ch { text-shadow:0 0 0.18em #fff,0 0 0.55em var(--accent); }
+      /* continuous mask looks: light and layers travel through the glyphs */
+      .st-maschera .st-ch { color:transparent; background:linear-gradient(100deg,#fff 20%,var(--accent) 42%,#fff 58%,var(--accent) 80%); background-size:260% 100%; -webkit-background-clip:text; background-clip:text; animation:st-maschera 3.6s linear infinite; }
+      @keyframes st-maschera { from { background-position:130% 0; } to { background-position:-130% 0; } }
+      .st-strati .st-ch { text-shadow:0 0.045em 0 color-mix(in srgb,var(--accent) 80%,transparent),0 0.09em 0 color-mix(in srgb,var(--accent) 55%,transparent),0 0.135em 0 color-mix(in srgb,var(--accent) 32%,transparent),0 0.18em 0.22em rgba(0,0,0,0.45); }
+      .st-velo .st-ch { color:transparent; background:linear-gradient(180deg,#fff 55%,color-mix(in srgb,var(--accent) 65%,transparent) 105%); -webkit-background-clip:text; background-clip:text; }
+      .st-triste .st-ch { filter:saturate(0.45) brightness(0.92); }
+      @media (prefers-reduced-motion: reduce) { .st-maschera .st-ch { animation:none; } }
