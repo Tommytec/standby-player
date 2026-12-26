@@ -1,15 +1,15 @@
 # StandBy Player TV
 
-A fullscreen now-playing display for a TV used as an extra monitor, in the
-spirit of Apple StandBy. Music keeps playing on your Spotify Connect devices
-(Sonos and friends): this page shows and controls playback, it does not stream
-audio itself.
+A fullscreen now-playing display for a TV used as an extra monitor, with a
+clean professional standby style. Music keeps playing on your Spotify Connect
+devices (Sonos and friends): this page shows and controls playback, it does
+not stream audio itself.
 
 ![StandBy Player TV](docs/screenshot.png)
 
 ## Features
 
-- Apple-style player with animated cover, backdrop colours from the artwork
+- Professional glass-style player with animated cover, backdrop colours from the artwork
   and smooth track transitions
 - Synced lyrics with karaoke highlighting, from [LRCLIB](https://lrclib.net)
 - **Stage**: fullscreen kinetic lyrics. Every line is staged with its own
