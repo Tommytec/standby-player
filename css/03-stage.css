@@ -112,7 +112,7 @@
       .st-line { position: absolute; inset: 0 8%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
         align-items: baseline; gap: 0 0.28em; font-weight: 900; line-height: 1.2; letter-spacing: -0.035em; text-align: center; perspective: 900px; }
       .st-word { display: inline-block; white-space: nowrap; transform-style: preserve-3d; }
-      .st-ch { display: inline-block; white-space: pre; padding: 0.14em 0.03em 0.24em; margin: -0.14em -0.03em -0.24em; }
+      .st-ch { display: inline-block; white-space: pre; padding: 0.14em 0.14em 0.24em 0.03em; margin: -0.14em -0.14em -0.24em -0.03em; }
       .st-hot { color: var(--accent); }
       .st-outline .st-ch { color: transparent; -webkit-text-stroke: 0.022em #fff; text-shadow: 0 0 0.3em var(--accent); }
       .st-outline .st-hot .st-ch { color: #fff; }

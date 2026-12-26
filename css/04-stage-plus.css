@@ -1,0 +1,78 @@
+/* Stage Plus: extra layers and line layouts */
+#plusSky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#plusEdge { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 4;
+  box-shadow: inset 0 0 14vh 1vh var(--accent), inset 0 0 4vh var(--accent); }
+
+.st-line.pl { font-weight: 900; }
+.pl-w { display: inline-block; white-space: nowrap; padding: 0.04em 0.16em 0.1em 0.03em; margin-right: -0.13em; text-shadow: 0 0.04em 0.3em rgba(0,0,0,0.45); }
+.pl-hot { color: var(--accent); }
+
+.pl-gigante .pl-w { position: absolute; left: 50%; top: 50%; translate: -50% -50%; line-height: 1; text-transform: uppercase;
+  text-shadow: 0 0 0.12em color-mix(in srgb, var(--accent) 70%, transparent); }
+/* translate is taken by the centring: the line animates scale / rotate only */
+
+.pl-karaoke .pl-w { color: transparent; text-shadow: none;
+  background: linear-gradient(90deg, #fff 0 44%, var(--accent) 50%, rgba(255,255,255,0.24) 56% 100%);
+  background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; }
+
+.st-line.pl-manifesto { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 0; line-height: 1.04; text-transform: uppercase; }
+.pl-row { display: inline-block; white-space: nowrap; padding-right: 0.16em; margin-right: -0.16em; text-shadow: 0 0.04em 0.3em rgba(0,0,0,0.45); }
+.pl-fill { color: var(--accent); }
+.pl-line { color: transparent; -webkit-text-stroke: 0.02em #fff; text-shadow: 0 0 0.3em var(--accent); }
+
+.pl-front { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.28em; width: 100%; }
+.pl-river { position: absolute; left: -14%; right: -14%; overflow: hidden; font-size: 17vh; line-height: 1.15; white-space: nowrap;
+  text-transform: uppercase; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,0.3)); }
+.pl-river0 { top: -2%; } .pl-river1 { top: 23%; } .pl-river2 { top: 53%; } .pl-river3 { top: 78%; }
+.pl-track { display: inline-block; } .pl-track > span { display: inline-block; white-space: pre; padding-right: 0.3em; }
+
+.pl-arc { display: flex; justify-content: center; align-items: center; gap: 0.3em; }
+.pl-seat { display: inline-block; }
+
+.st-line.pl-prospettiva { perspective: 700px; }
+.pl-page { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.3em; width: 100%; transform-origin: 50% 50%; text-transform: uppercase; }
+
+.pl-echo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0;
+  color: transparent; -webkit-text-stroke: 1.5px var(--accent); line-height: 1.2; }
+
+/* the colon of the clocks breathes once every two seconds */
+.blink-on .colon { animation: colon-blink 2s ease-in-out infinite; }
+@keyframes colon-blink { 50% { opacity: 0.22; } }
+@media (prefers-reduced-motion: reduce) { .blink-on .colon { animation: none; } }
+
+/* ---------- settings: tabs, groups, one scrolling page ---------- */
+#app #settings { width: min(460px, 94vw); max-height: min(80vh, 760px); padding: 0; overflow: hidden; flex-direction: column; }
+#app #settings:not(.hidden) { display: flex !important; }
+#app #settings.hidden { display: flex !important; }
+.set-tabs { display: flex; gap: 4px; padding: 10px 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.1); flex: none; }
+.set-tabs button { flex: 1; min-height: 40px; border-radius: 999px; font-size: 13.5px; font-weight: 700; color: rgba(255,255,255,0.6); }
+.set-tabs button[aria-selected="true"] { background: #fff; color: #000; }
+.set-body { overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 14px; min-height: 0; }
+.set-panel { display: none; } .set-panel.on { display: block; animation: set-in 0.35s cubic-bezier(0.22,1,0.36,1); }
+@keyframes set-in { from { opacity: 0; translate: 0 8px; } }
+.set-group { margin-top: 12px; padding: 6px 6px; border-radius: 18px; background: rgba(255,255,255,0.055); }
+.set-group h3 { margin: 0; padding: 6px 8px 4px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.5); }
+.set-text { display: flex; flex-direction: column; gap: 2px; }
+.set-text small { font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.45); }
+.set-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 8px; }
+#app .set-chips .mini-btn { min-height: 36px; padding: 4px 13px; font-size: 13px; background: rgba(255,255,255,0.09); }
+#app .set-chips .mini-btn.sel, #app .set-chips .mini-btn.active, #app .set-chips .mini-btn[aria-pressed="true"] { background: #fff; color: #000; }
+.set-slider { padding: 4px 8px 8px; }
+.set-slider input, #settings #syncOffset { width: 100%; margin-top: 12px; }
+.set-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; font-weight: 500; }
+.set-val { font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.65); }
+.set-ends { margin-top: 8px; font-size: 12px; color: rgba(255,255,255,0.45); }
+.set-group .settings-note { padding: 4px 8px; margin: 0; }
+.set-group .settings-actions { padding: 0 6px; margin: 10px 0 4px; }
+.settings-actions .set-primary { background: #fff; color: #000; }
+.sync-big { text-align: center; font-size: 52px; font-weight: 800; letter-spacing: -0.02em; padding: 6px 0 8px; }
+.sync-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 6px; }
+.sync-steps button { min-height: 52px; border-radius: 16px; background: rgba(255,255,255,0.12); font-size: 17px; font-weight: 800; }
+#syncBar { position: fixed; left: 50%; bottom: 3vh; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 999px;
+  background: rgba(20,20,24,0.88); box-shadow: 0 12px 40px rgba(0,0,0,0.55); translate: -50% 20px; opacity: 0; visibility: hidden;
+  transition: opacity 0.3s ease, translate 0.4s cubic-bezier(0.22,1,0.36,1), visibility 0s linear 0.4s; }
+#syncBar.on { translate: -50% 0; opacity: 1; visibility: visible; transition: opacity 0.3s ease, translate 0.4s cubic-bezier(0.22,1,0.36,1), visibility 0s; }
+#syncBar button { min-width: 56px; min-height: 48px; border-radius: 999px; background: rgba(255,255,255,0.12); font-size: 16px; font-weight: 800; }
+#syncBar button:focus-visible { outline: 3px solid #fff; }
+#syncBar div { min-width: 120px; text-align: center; line-height: 1.15; }
+#syncBar strong { display: block; font-size: 24px; } #syncBar small { font-size: 11px; color: rgba(255,255,255,0.5); }

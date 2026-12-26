@@ -31,10 +31,6 @@
       });
       appEl.classList.toggle("lyrics-minimal", settings.lyricsHideControls);
       appEl.classList.toggle("duo-no-text", !settings.showPlayerLyrics);
-      appEl.classList.toggle("ambient", settings.ambientMotion);
-      ["swap","zoom","orbit","wave","cascade"].forEach(function (m) {
-        appEl.classList.toggle("amb-" + m, settings.ambientMode === m);
-      });
       document.querySelectorAll("[data-ambient-mode]").forEach(function (b) {
         var on = b.dataset.ambientMode === settings.ambientMode;
         b.style.background = on ? "#fff" : "";
@@ -83,6 +79,18 @@
         appEl.classList.toggle("layout-lyrics", noLyrics);
       }
       appEl.classList.toggle("instrumental", !!(noLyrics && S.lyrics.instrumental));
+      applyAmbientClasses();
+    }
+    /* In Scena the ambient motion does not exist: any transform on #main
+       would drag the full screen (fixed) backgrounds along with it. */
+    function ambientOn() { return settings.ambientMotion && !appEl.classList.contains("layout-stage"); }
+    function applyAmbientClasses() {
+      var on = ambientOn(), was = appEl.classList.contains("ambient");
+      appEl.classList.toggle("ambient", on);
+      ["swap","zoom","orbit","wave","cascade"].forEach(function (m) {
+        appEl.classList.toggle("amb-" + m, on && settings.ambientMode === m);
+      });
+      if (was !== on && typeof updateAmbientMotion === "function") { updateAmbientMotion(); updateCoverAutoMotion(); }
     }
     function paintRange(input, ratio) {
       var r = clamp(ratio, 0, 1);

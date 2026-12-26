@@ -215,6 +215,23 @@
         extractAccent(url);
       }
     }
+    /* The CSS colour already fades (registered --accent); this does the same
+       for S.accent, which the canvases read, so they do not flip in a frame. */
+    var accentRaf = 0;
+    function tweenAccent(to) {
+      cancelAnimationFrame(accentRaf);
+      var from = /^#[0-9a-f]{6}$/i.test(S.accent) ? S.accent : to, t0 = 0;
+      var channel = function (hex, i) { return parseInt(hex.substr(1 + i * 2, 2), 16); };
+      var step = function (now) {
+        t0 = t0 || now;
+        var u = Math.min(1, (now - t0) / 1300), e = u * u * (3 - 2 * u), out = "#";
+        for (var i = 0; i < 3; i++)
+          out += Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * e).toString(16).padStart(2, "0");
+        S.accent = out;
+        if (u < 1) accentRaf = requestAnimationFrame(step);
+      };
+      accentRaf = requestAnimationFrame(step);
+    }
     function extractAccent(url) {
       var img = new Image();
       img.crossOrigin = "anonymous";
@@ -242,8 +259,9 @@
           var toHex = function (v) {
             return Math.round(clamp(v * boost * 0.82 + 255 * 0.18, 0, 255)).toString(16).padStart(2, "0");
           };
-          S.accent = "#" + toHex(r) + toHex(g) + toHex(b);
-          document.documentElement.style.setProperty("--accent", S.accent);
+          var next = "#" + toHex(r) + toHex(g) + toHex(b);
+          document.documentElement.style.setProperty("--accent", next);
+          tweenAccent(next);
         } catch (e) { /* tainted canvas: keep the previous accent */ }
       };
       img.src = url;

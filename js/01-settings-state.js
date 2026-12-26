@@ -16,7 +16,12 @@
     function updateWallClock() {
       var now = new Date();
       var t = clockFmt.format(now), d = dateFmt.format(now);
-      document.querySelectorAll("[data-clock-time]").forEach(function (el) { el.textContent = t; });
+      document.querySelectorAll("[data-clock-time]").forEach(function (el) {
+        /* rewritten only when the minute changes, so the blink never restarts */
+        if (el.dataset.v === t) return;
+        el.dataset.v = t;
+        el.innerHTML = t.replace(":", '<span class="colon">:</span>');
+      });
       document.querySelectorAll("[data-clock-date]").forEach(function (el) { el.textContent = d; });
     }
     updateWallClock();
@@ -37,7 +42,7 @@
        (±10s) is only for a fixed residual skew. */
     var DEFAULT_SYNC_OFFSET_MS = -1400;
     var SYNC_LIMIT_MS = 10000;
-    var settings = { layout: "duo", blurBackground: true, showClock: false, coverAutoMotion: true, coverMotionIntensity: 1, showPlayerLyrics: true, ambientMotion: false, ambientMode: "orbit", lyricsHideControls: true, stageCover: false, stageBar: false, stageControls: false, stageNext: false, stageEmoji: true, stageStyle: "auto", stageIntensity: 1, stageReactive: true, stageChorus: true, stageArc: true, stageBeat: false, emojiModel: 1, syncOffsetMs: DEFAULT_SYNC_OFFSET_MS, syncModel: 2 };
+    var settings = { layout: "duo", blurBackground: true, showClock: false, coverAutoMotion: true, coverMotionIntensity: 1, showPlayerLyrics: true, ambientMotion: false, ambientMode: "orbit", lyricsHideControls: true, stageCover: false, stageBar: false, stageControls: false, stageNext: false, stageEmoji: true, stageStyle: "auto", stageIntensity: 1, stageReactive: true, stageChorus: true, stageArc: true, stageBeat: false, emojiModel: 1, stageRegie: true, stageWorlds: false, stageBlink: true, skyMode: "off", syncOffsetMs: DEFAULT_SYNC_OFFSET_MS, syncModel: 2 };
     try {
       var savedSettings = JSON.parse(lsGet(LS.settings) || "null");
       if (savedSettings) {
@@ -61,6 +66,9 @@
         settings.stageChorus = savedSettings.stageChorus !== false;
         settings.stageArc = savedSettings.stageArc !== false;
         settings.stageBeat = savedSettings.stageBeat !== false;
+        ["stageRegie", "stageBlink"].forEach(function (k) { settings[k] = savedSettings[k] !== false; });
+        settings.stageWorlds = false; /* blurred cover background, no random worlds */
+        settings.skyMode = "off"; /* blurred cover background, no random sky */
         if (savedSettings.syncModel >= 2) {
           settings.syncOffsetMs = clamp(Number(savedSettings.syncOffsetMs) || 0, -SYNC_LIMIT_MS, SYNC_LIMIT_MS);
         } else {

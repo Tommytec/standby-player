@@ -107,13 +107,16 @@
     var coverHover = false;
     var coverAutoRaf = 0;
     var coverAutoAmount = 0;
+    var coverCur = { x: 0, y: 0 }, coverLast = 0;
     function coverAutoFrame(now) {
       coverAutoRaf = 0;
       var box = $("coverBox"), halo = $("coverHalo");
-      var target = (settings.coverAutoMotion || (settings.ambientMotion && settings.ambientMode === "swap")) && !coverHover &&
+      var target = (settings.coverAutoMotion || (ambientOn() && settings.ambientMode === "swap")) && !coverHover &&
         !document.hidden && !reducedMotionQuery.matches &&
         settings.layout !== "devices" && !appEl.classList.contains("is-idle") ? 1 : 0;
-      coverAutoAmount += (target - coverAutoAmount) * 0.035;
+      var dt = coverLast ? Math.min((now - coverLast) / 1000, 0.1) : 1 / 60;
+      coverLast = now;
+      coverAutoAmount += (target - coverAutoAmount) * (1 - Math.exp(-dt * 2.1));
       if (Math.abs(target - coverAutoAmount) < 0.002) coverAutoAmount = target;
       if (coverAutoAmount > 0.001 && !coverHover) {
         var t = now / 1000;
@@ -122,18 +125,23 @@
         box.classList.add("auto-motion");
         halo.classList.add("auto-motion");
         var intensity = 0.3 + Math.pow(settings.coverMotionIntensity, 1.15) * 2.0;
-        box.style.setProperty("--ry", (x * 4.2 * intensity * coverAutoAmount).toFixed(2) + "deg");
-        box.style.setProperty("--rx", (-y * 4.2 * intensity * coverAutoAmount).toFixed(2) + "deg");
-        halo.style.translate = settings.ambientMotion ? "0px 0px" :
+        var follow = 1 - Math.exp(-dt * 4);
+        coverCur.x += (x * 4.2 * intensity * coverAutoAmount - coverCur.x) * follow;
+        coverCur.y += (-y * 4.2 * intensity * coverAutoAmount - coverCur.y) * follow;
+        box.style.setProperty("--ry", coverCur.x.toFixed(2) + "deg");
+        box.style.setProperty("--rx", coverCur.y.toFixed(2) + "deg");
+        halo.style.translate = ambientOn() ? "0px 0px" :
           (x * -8 * intensity * coverAutoAmount).toFixed(1) + "px " +
           (y * -8 * intensity * coverAutoAmount).toFixed(1) + "px";
       }
       if (target === 1 || coverAutoAmount > 0.001) {
         coverAutoRaf = requestAnimationFrame(coverAutoFrame);
       } else {
+        coverLast = 0;
         box.classList.remove("auto-motion");
         halo.classList.remove("auto-motion");
         if (!coverHover) {
+          coverCur.x = coverCur.y = 0;
           box.style.setProperty("--ry", "0deg");
           box.style.setProperty("--rx", "0deg");
           halo.style.translate = "0 0";
@@ -154,14 +162,15 @@
         box.classList.remove("auto-motion");
         halo.classList.remove("auto-motion");
         box.classList.add("tracking");
-        box.style.setProperty("--ry", (x * 7).toFixed(2) + "deg");
-        box.style.setProperty("--rx", (-y * 7).toFixed(2) + "deg");
+        coverCur.x = x * 7; coverCur.y = -y * 7;
+        box.style.setProperty("--ry", coverCur.x.toFixed(2) + "deg");
+        box.style.setProperty("--rx", coverCur.y.toFixed(2) + "deg");
         halo.style.translate = (x * -10).toFixed(1) + "px " + (y * -10).toFixed(1) + "px";
       });
       wrap.addEventListener("pointerleave", function () {
         coverHover = false;
         box.classList.remove("tracking");
-        if (!settings.coverAutoMotion && !settings.ambientMotion) {
+        if (!settings.coverAutoMotion && !ambientOn()) {
           box.style.setProperty("--ry", "0deg");
           box.style.setProperty("--rx", "0deg");
           halo.style.translate = "0 0";
@@ -174,12 +183,15 @@
     /* Ambient motion driver: one slow shared drift, eased in/out. */
     var ambientRaf = 0;
     var ambientAmount = 0;
+    var ambientLast = 0;
     function ambientFrame(now) {
       ambientRaf = 0;
-      var target = settings.ambientMotion && !document.hidden &&
+      var target = ambientOn() && !document.hidden &&
         !reducedMotionQuery.matches ? 1 : 0;
       if (liveActive) ambientAmount = 0; /* another mode owns the stage */
-      ambientAmount += (target - ambientAmount) * 0.03;
+      var dt = ambientLast ? Math.min((now - ambientLast) / 1000, 0.1) : 1 / 60;
+      ambientLast = now;
+      ambientAmount += (target - ambientAmount) * (1 - Math.exp(-dt * 1.8));
       if (Math.abs(target - ambientAmount) < 0.002) ambientAmount = target;
       var t = now / 1000;
       var x = (Math.sin(t * 0.31) * 7 + Math.sin(t * 0.13 + 1.7) * 4) * ambientAmount;
@@ -224,7 +236,7 @@
       appEl.style.setProperty("--amb-wave-rot", (Math.cos(t * 0.7) * 1.6 * ambientAmount).toFixed(2) + "deg");
       if (target === 1 || ambientAmount > 0.001 || liveActive) {
         ambientRaf = requestAnimationFrame(ambientFrame);
-      }
+      } else ambientLast = 0;
     }
     /* ---------------- ambient: spring engine ----------------
        Drives Focus, Parallasse, Respiro and Regia. Each mode only says where
@@ -239,7 +251,7 @@
     var liveActive = false, liveRaf = 0, liveLast = 0, liveTime = 0;
 
     function liveMode() {
-      return settings.ambientMotion && settings.ambientMode !== "swap" &&
+      return ambientOn() && settings.ambientMode !== "swap" &&
         !reducedMotionQuery.matches;
     }
     function liveSpring(id) {
@@ -266,7 +278,7 @@
       var out = {};
       function set(id, values) { out[id] = Object.assign({}, LIVE_REST, values); }
       LIVE_IDS.forEach(function (id) { set(id, {}); });
-      if (!liveMode() || settings.layout === "devices" || appEl.classList.contains("layout-stage")) return out;
+      if (!liveMode() || settings.layout === "devices") return out;
 
       var mode = settings.ambientMode;
       var unit = Math.min(window.innerWidth, window.innerHeight * 1.6) / 100;
@@ -355,8 +367,18 @@
       return out;
     }
 
+    /* Hand the elements back to CSS. */
+    function liveRelease() {
+      LIVE_IDS.forEach(function (id) { $(id).style.transform = ""; $(id).style.opacity = ""; });
+      liveSprings = {};
+      liveActive = false;
+      liveLast = 0;
+      appEl.classList.remove("amb-live");
+    }
+
     function liveFrame(now) {
       liveRaf = 0;
+      if (appEl.classList.contains("layout-stage")) { liveRelease(); return; }
       var dt = liveLast ? Math.min((now - liveLast) / 1000, 1 / 20) : 1 / 60;
       liveLast = now;
       var wanted = liveMode();
@@ -388,16 +410,19 @@
         liveRaf = requestAnimationFrame(liveFrame);
         return;
       }
-      /* At rest: hand the elements back to CSS. */
-      LIVE_IDS.forEach(function (id) { $(id).style.transform = ""; $(id).style.opacity = ""; });
-      liveSprings = {};
-      liveActive = false;
-      liveLast = 0;
-      appEl.classList.remove("amb-live");
+      liveRelease();
       updateAmbientMotion();
     }
 
     function updateLiveMotion() {
+      /* entering Scena: let go at once, no glide (it would move the backgrounds) */
+      if (appEl.classList.contains("layout-stage")) {
+        if (liveRaf) cancelAnimationFrame(liveRaf);
+        liveRaf = 0;
+        if (liveActive) liveRelease();
+        ambientAmount = 0;
+        return;
+      }
       if (liveMode()) {
         liveActive = true;
         appEl.classList.add("amb-live");

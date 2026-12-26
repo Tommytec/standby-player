@@ -37,6 +37,11 @@
       targhe:   { unit: "word", dur: 700, ease: POP, cls: "st-targhe", from: function (i) { return { opacity: 0, transform: "translateY(0.8em) rotate(" + (i % 2 ? 14 : -14) + "deg) scale(0.6)" }; } },
       poesia:   { unit: "ch", dur: 1300, stagger: 45, cls: "st-corsivo", from: function () { return { opacity: 0, filter: "blur(10px)", transform: "translate(0.3em, 0.15em)" }; } },
       galleggia:{ unit: "ch", dur: 1100, stagger: 25, wave: true, cls: "st-sfumato", from: function () { return { opacity: 0, transform: "translate(" + rnd(-1, 1) + "em," + rnd(0.5, 2) + "em)" }; } },
+      zigzag:   { unit: "word", dur: 1000, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "translate(" + (i % 2 ? 1.6 : -1.6) + "em," + (i % 2 ? -0.7 : 0.7) + "em)" }; } },
+      marcia:   { unit: "word", dur: 1100, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateX(1.6em)" }; } },
+      cerniera: { unit: "ch", dur: 850, stagger: 18, from: function (i) { return { opacity: 0, transform: "translateY(" + (i % 2 ? 1.3 : -1.3) + "em)" }; } },
+      affiora:  { unit: "ch", dur: 1100, stagger: 22, from: function () { return { opacity: 0, filter: "blur(10px)", transform: "translateZ(-500px) translateY(0.5em)" }; } },
+      sfoglia:  { unit: "word", dur: 1100, from: function () { return { opacity: 0, transformOrigin: "50% 0%", transform: "rotateX(-95deg)" }; }, to: { transformOrigin: "50% 0%" } },
       /* Blinking family. Each element blinks well under 3 times a second. */
       faro:     { unit: "word", dur: 700, from: function () { return { opacity: 0, transform: "translateY(0.4em)" }; },
         loop: function (k, i, n) { return [[{ opacity: 1, scale: "1" }, { opacity: 0.7, scale: "1", offset: 0.2 }, { opacity: 1, scale: "1.14", offset: 0.5 }, { opacity: 0.7, scale: "1", offset: 0.8 }, { opacity: 1, scale: "1" }], { duration: 2200, delay: i * 450, easing: "ease-in-out" }]; } },
@@ -122,7 +127,7 @@
       glitch:   { unit: "ch", dur: 650, stagger: 14, cls: "st-glitch", from: function () { return { opacity: 0, transform: "translateX(" + rnd(-0.5,0.5) + "em) skewX(" + rnd(-28,28) + "deg)" }; } },
       pioggialettere:{ unit: "ch", dur: 1100, stagger: 16, from: function () { return { opacity: 0, filter: "blur(4px)", transform: "translateY(-2.6em) scaleY(1.7)" }; } },
       ondaurto: { unit: "word", dur: 800, ease: POP, from: function (i, n) { var d = (i - (n - 1) / 2); return { opacity: 0, transform: "translateX(" + (d * 0.55) + "em) scale(0.5)" }; } },
-      turbine:  { unit: "word", dur: 1300, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "rotate(" + (i % 2 ? 160 : -160) + "deg) scale(0.3)" }; } },
+      turbine:  { unit: "word", dur: 1300, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "translateY(" + (i % 2 ? 0.9 : -0.9) + "em) scale(0.3)" }; } },
       vetro:    { unit: "word", dur: 1100, cascade: 130, from: function () { return { opacity: 0, filter: "blur(10px) brightness(1.7)", transform: "scale(1.35) rotate(-3deg)" }; } },
       eclissi:  { unit: "word", dur: 1500, cls: "st-outline", from: function () { return { opacity: 0, filter: "brightness(0.4)", transform: "scale(1.5)" }; } },
       /* masks and layers: things pass over and under the text, smoothly */
@@ -133,7 +138,7 @@
       sottopassaggio:{ unit: "word", dur: 1400, cascade: 160, from: function (i) { return { opacity: 0, filter: "blur(6px)", transform: "translateX(" + (i % 2 ? 1.4 : -1.4) + "em) translateZ(-420px) rotateY(" + (i % 2 ? -38 : 38) + "deg)" }; } },
       sipariodoppio:{ unit: "word", dur: 1300, cascade: 130, from: function (i) { return { opacity: 1, clipPath: i % 2 ? "inset(-15% 100% -15% -5%)" : "inset(-15% -5% -15% 100%)" }; }, to: { clipPath: "inset(-15% -5% -15% -5%)" } },
       intarsio: { unit: "ch", dur: 1200, stagger: 20, cls: "st-copertina", from: function () { return { opacity: 0, transform: "translateY(0.8em) rotateX(55deg)" }; } },
-      galassia: { unit: "word", dur: 1500, cls: "st-costellazione", from: function (i, n) { var a = i / Math.max(n,1) * 6.283; return { opacity: 0, filter: "blur(8px)", transform: "translate(" + (Math.cos(a)*1.8).toFixed(2) + "em," + (Math.sin(a)*1.1).toFixed(2) + "em) rotate(" + (a*57).toFixed(0) + "deg) scale(0.4)" }; } }
+      galassia: { unit: "word", dur: 1500, cls: "st-costellazione", from: function (i, n) { var a = i / Math.max(n,1) * 6.283; return { opacity: 0, filter: "blur(8px)", transform: "translate(" + (Math.cos(a)*1.8).toFixed(2) + "em," + (Math.sin(a)*1.1).toFixed(2) + "em) scale(0.4)" }; } }
     };
     var STAGE_EXITS = [
       { opacity: 0, filter: "blur(22px)", transform: "scale(1.5)" },
@@ -622,8 +627,19 @@
       { w: 3, out: { translate: "0 -30% 0", scale: "0.8" }, in: { translate: "0 48% 0", scale: "0.84" } },
       { w: 2, out: { translate: "0 -18% 0", scale: "0.66" }, in: { translate: "0 14% 0", scale: "1.14" } },
       /* and now and then something else, without turning panels */
-      { w: 1, out: { translate: "-16% -12% 0", scale: "0.82" }, in: { translate: "18% 14% 0", scale: "1.06" } },
-      { w: 1, out: { translate: "0 0 0", scale: "1.35" }, in: { translate: "0 0 0", scale: "0.6" } }
+      { w: 1, out: { translate: "0 -12% 0", scale: "0.82" }, in: { translate: "0 14% 0", scale: "1.06" } },
+      { w: 1, out: { translate: "0 0 0", scale: "1.35" }, in: { translate: "0 0 0", scale: "0.6" } },
+      /* dive through the old line, the new one surfaces from far away */
+      { w: 2, out: { translate: "0 0 0", scale: "2.6" }, in: { translate: "0 0 0", scale: "0.3" } },
+      /* a turning zoom, both ways */
+      { w: 1, out: { translate: "0 0 0", scale: "1.9", rotate: "0 0 1 14deg" }, in: { translate: "0 0 0", scale: "0.45", rotate: "0 0 1 -14deg" } },
+      { w: 1, out: { translate: "0 0 0", scale: "0.4", rotate: "0 0 1 -12deg" }, in: { translate: "0 0 0", scale: "1.7", rotate: "0 0 1 10deg" } },
+      /* side glides and diagonals */
+      { w: 2, out: { translate: "-26% -6% 0", scale: "0.84" }, in: { translate: "26% 8% 0", scale: "0.94" } },
+      { w: 2, out: { translate: "26% -6% 0", scale: "0.84" }, in: { translate: "-26% 8% 0", scale: "0.94" } },
+      { w: 1, out: { translate: "-16% -30% 0", scale: "0.72", rotate: "0 0 1 -5deg" }, in: { translate: "14% 30% 0", scale: "1.1", rotate: "0 0 1 4deg" } },
+      /* rise and settle */
+      { w: 1, out: { translate: "0 -22% 0", scale: "0.9" }, in: { translate: "0 30% 0", scale: "0.9" } }
     ];
     var turnDeck = [];
     function nextTurn() {
@@ -647,6 +663,15 @@
       dondolo: { dur: 2600, step: 40, frames: [{ rotate: "0 0 1 0deg" }, { rotate: "0 0 1 6deg" }, { rotate: "0 0 1 -4deg" }, { rotate: "0 0 1 0deg" }] },
       colore:  { dur: 2600, step: 60, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.6) drop-shadow(0 0 0.25em var(--accent))" }, { filter: "brightness(1)" }] },
       parole:  { dur: 1800, step: 260, words: true, frames: [{ scale: "1" }, { scale: "1.16" }, { scale: "1" }] },
+      /* k = position, n = how many, row = visual line of a long phrase */
+      contromarcia: { dur: 2800, step: 30, words: true, long: true, frames: function (k, n, row) { var x = (row % 2 ? -0.22 : 0.22) + "em 0"; return [{ translate: "0 0" }, { translate: x }, { translate: "0 0" }]; } },
+      righe:   { dur: 2200, step: 0, words: true, long: true, rows: 260, frames: [{ translate: "0 0" }, { translate: "0 -0.12em" }, { translate: "0 0" }] },
+      respiro: { dur: 3000, step: 0, words: true, frames: function (k, n) { var u = n > 1 ? k / (n - 1) - 0.5 : 0; return [{ translate: "0 0" }, { translate: (u * 0.7).toFixed(3) + "em 0" }, { translate: "0 0" }]; } },
+      ventaglio: { dur: 2600, step: 40, words: true, frames: function (k, n) { var u = n > 1 ? k / (n - 1) - 0.5 : 0; return [{ rotate: "0 0 1 0deg", translate: "0 0" }, { rotate: "0 0 1 " + (u * 14).toFixed(1) + "deg", translate: "0 " + (u * u * 0.6).toFixed(3) + "em" }, { rotate: "0 0 1 0deg", translate: "0 0" }]; } },
+      zigzag:  { dur: 2000, step: 90, words: true, frames: function (k) { return [{ translate: "0 0" }, { translate: "0 " + (k % 2 ? "0.18em" : "-0.18em") }, { translate: "0 0" }]; } },
+      molla:   { dur: 1700, step: 110, words: true, frames: [{ scale: "1 1" }, { scale: "1.12 0.9" }, { scale: "0.95 1.1" }, { scale: "1 1" }] },
+      serpente: { dur: 2400, step: 55, long: true, frames: [{ translate: "0 0", rotate: "0 0 1 0deg" }, { translate: "0 -0.16em", rotate: "0 0 1 -9deg" }, { translate: "0 0.08em", rotate: "0 0 1 7deg" }, { translate: "0 0", rotate: "0 0 1 0deg" }] },
+      riflettore: { dur: 1500, step: 200, words: true, long: true, frames: [{ filter: "brightness(1)", scale: "1" }, { filter: "brightness(1.6) drop-shadow(0 0 0.35em var(--accent))", scale: "1.08" }, { filter: "brightness(1)", scale: "1" }] },
       spariscilettere: { dur: 1500, step: 70, blink: true, frames: [{ opacity: 1, filter: "blur(0px)" }, { opacity: 0.45, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }] },
       spariscparole: { dur: 1600, step: 320, words: true, blink: true, frames: [{ opacity: 1, filter: "blur(0px)" }, { opacity: 0.45, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }] },
     };
@@ -660,31 +685,81 @@
     function soft(frames) {
       return frames.map(function (f) { return Object.assign({ easing: "cubic-bezier(0.45, 0, 0.55, 1)" }, f); });
     }
-    var holdDeck = [], holdsSinceBlink = 0;
+    var holdDeck = [], holdsSinceBlink = 0, lastHold = "";
     function stageHolds(line, fromMs, spanMs, looping) {
-      var busy = 0;
+      var words = Array.from(line.querySelectorAll(".st-word"));
       var letters = Array.from(line.querySelectorAll(".st-ch"));
-      for (var at = fromMs + 250; at + 1300 < spanMs && at < fromMs + 40000; at += busy + 500) {
+      /* a long phrase gets moves closer together, two of them overlapping */
+      var long = words.length >= 7 || letters.length >= 34 || spanMs >= 7000;
+      var tops = [];
+      var rows = words.map(function (w) {
+        var y = inLine(w, line).y, r = tops.findIndex(function (t) { return Math.abs(t - y) < w.offsetHeight / 2; });
+        return r < 0 ? tops.push(y) - 1 : r;
+      });
+      var busy = 0, count = 0;
+      for (var at = fromMs + (long ? 80 : 250); at + 1300 < spanMs && at < fromMs + 40000; at += busy) {
         if (!holdDeck.length) holdDeck = Object.keys(STAGE_HOLDS).filter(function (k) { return !STAGE_HOLDS[k].blink; }).sort(function () { return Math.random() - 0.5; });
-        var hold = STAGE_HOLDS[holdDeck.pop()];
+        /* long lines draw their own moves first, never the same twice running */
+        var pick = holdDeck.length - 1;
+        for (var i = pick; i >= 0; i--) {
+          var cand = STAGE_HOLDS[holdDeck[i]];
+          if (holdDeck[i] !== lastHold && (long ? (cand.long || count % 2) : !cand.long) && !(cand.rows && tops.length < 2)) { pick = i; break; }
+        }
+        lastHold = holdDeck.splice(pick, 1)[0];
+        var hold = STAGE_HOLDS[lastHold];
         /* a blinking move only once in a long while, never on top of a looping effect */
         if (++holdsSinceBlink >= 14 && !looping) { hold = STAGE_HOLDS.spariscparole; holdsSinceBlink = 0; }
-        var targets = hold.whole ? [line] : hold.words ? Array.from(line.querySelectorAll(".st-word")) : letters;
+        var targets = hold.whole ? [line] : hold.words ? words : letters;
         var step = Math.min(hold.step || 0, 1400 / Math.max(targets.length, 1));
         targets.forEach(function (el, k) {
-          var options = { duration: hold.dur * 1.25, delay: at + k * step };
+          var row = hold.words ? rows[k] : 0;
+          var frames = typeof hold.frames === "function" ? hold.frames(k, targets.length, row) : hold.frames.map(function (f) { return Object.assign({}, f); });
+          var options = { duration: hold.dur * 1.25, delay: at + k * step + (hold.rows ? row * hold.rows : 0) };
           if (!hold.blink) options.composite = "add";
           /* the whole line already has its camera drift: add to it */
-          stage.anims.push(el.animate(soft(hold.frames), options));
+          stage.anims.push(el.animate(soft(frames), options));
         });
-        busy = Math.max(3200, hold.dur * 1.25 + step * targets.length);
+        count++;
+        var length = hold.dur * 1.25 + step * targets.length + (hold.rows ? hold.rows * tops.length : 0);
+        busy = long ? Math.max(2000, length * 0.8) : Math.max(3200, length) + 500;
+        /* and a slow swell of the whole block underneath, always centred */
+        if (long && count % 2) {
+          var side = count % 4 === 1 ? 1 : -1;
+          stage.anims.push(line.animate(soft([{ translate: "0 0", scale: "1", rotate: "0 0 1 0deg" },
+            { translate: "0 0", scale: "1.04", rotate: "0 0 1 " + side * 1.1 + "deg" },
+            { translate: "0 0", scale: "1", rotate: "0 0 1 0deg" }]), { duration: 3600, delay: at, composite: "add" }));
+        }
       }
+    }
+
+    /* The line and its words are never at rest: closed loops sampled from
+       sines, played linearly, so there is no point where the speed drops to
+       zero and no seam when they repeat. They add to every other move. */
+    function loopFrames(fn) {
+      var frames = [];
+      for (var i = 0; i <= 32; i++) frames.push(fn(i / 32 * 6.283185));
+      return frames;
+    }
+    function stageAlive(line, wordEls) {
+      if (reducedMotionQuery.matches) return;
+      var amp = (0.45 + settings.stageIntensity * 0.55) * (settings.stageStyle === "calma" ? 0.6 : settings.stageStyle === "concerto" ? 1.3 : 1);
+      var side = Math.random() < 0.5 ? -1 : 1;
+      stage.anims.push(line.animate(loopFrames(function (a) {
+        return { translate: (Math.sin(a) * 0.07 * amp * side).toFixed(4) + "em " + (Math.sin(2 * a) * 0.035 * amp).toFixed(4) + "em",
+          scale: (1 + (1 - Math.cos(a)) * 0.016 * amp).toFixed(4),
+          rotate: "0 0 1 " + (Math.sin(a) * 0.3 * amp * side).toFixed(3) + "deg" };
+      }), { duration: 9000 + Math.random() * 2000, iterations: Infinity, composite: "add" }));
+      wordEls.forEach(function (w, i) {
+        stage.anims.push(w.animate(loopFrames(function (a) {
+          return { translate: "0 " + (Math.sin(a) * 0.028 * amp).toFixed(4) + "em" };
+        }), { duration: 4200, iterations: Infinity, iterationStart: (i * 0.13) % 1, composite: "add" }));
+      });
     }
 
     /* The camera never restarts: each shot only moves the goal, and a
        damped spring carries position AND speed over from the previous one. */
-    var cam = { x: 0, y: 0, s: 1, rx: 0, ry: 0 }, camV = { x: 0, y: 0, s: 0, rx: 0, ry: 0 };
-    var CAM_SHOTS = ["sinistra", "destra", "avanti", "indietro", "carrellata", "angoloSx", "angoloDx", "dalbasso"];
+    var cam = { x: 0, y: 0, s: 1, rx: 0, ry: 0, rz: 0 }, camV = { x: 0, y: 0, s: 0, rx: 0, ry: 0, rz: 0 };
+    var CAM_SHOTS = ["sinistra", "destra", "avanti", "indietro", "carrellata", "angoloSx", "angoloDx", "dalbasso", "rollio", "tuffoLento", "vertigine"];
     var camShot = "avanti", camAge = 0, camDeck = [];
     function camNext() {
       if (!camDeck.length) camDeck = CAM_SHOTS.slice().sort(function () { return Math.random() - 0.5; });
@@ -695,10 +770,13 @@
     function camStep(dt, playing) {
       var el = $("stageText");
       if (reducedMotionQuery.matches) { el.style.transform = ""; return; }
+      /* in pause the camera slows down to a calm idle float, it never stops dead */
+      cam.flow = (cam.flow == null ? 1 : cam.flow) + ((playing ? 1 : 0.3) - (cam.flow == null ? 1 : cam.flow)) * (1 - Math.exp(-dt * 1.8));
+      cam.clock = (cam.clock || 0) + dt * cam.flow;
       if (playing) camAge += dt;
       if (camAge > 6) camNext();
       var w = el.clientWidth, h = el.clientHeight, k = Math.min(1, camAge / 6);
-      var goal = { x: 0, y: 0, s: 1, rx: 0, ry: 0 };
+      var goal = { x: 0, y: 0, s: 1, rx: 0, ry: 0, rz: 0 };
       if (!$("stageArt").classList.contains("on")) {
         if (camShot === "sinistra") { goal.s = 1.08; goal.x = w * 0.022; goal.ry = -7; }
         else if (camShot === "destra") { goal.s = 1.08; goal.x = -w * 0.022; goal.ry = 7; }
@@ -707,18 +785,30 @@
         else if (camShot === "carrellata") { goal.s = 1.05; goal.x = w * (0.02 - k * 0.04); }
         else if (camShot === "angoloSx") { goal.s = 1.04; goal.x = w * 0.015; goal.y = h * 0.015; goal.rx = 4; goal.ry = -8; }
         else if (camShot === "angoloDx") { goal.s = 1.04; goal.x = -w * 0.015; goal.y = -h * 0.015; goal.rx = -3.5; goal.ry = 8; }
+        else if (camShot === "rollio") { goal.s = 1.03; goal.rz = 2.6 - k * 5.2; }
+        else if (camShot === "tuffoLento") { goal.s = 0.94 + k * k * 0.2; goal.rx = 5 - k * 8; }
+        else if (camShot === "vertigine") { goal.s = 1.11 - k * 0.14; goal.rz = -1.8 + k * 3.6; goal.ry = -4 + k * 8; }
         else { goal.s = 1.04; goal.rx = 11; goal.y = -h * 0.012; }
       }
+      goal.x = 0; goal.ry *= 0.45;
+      /* a float underneath every shot, made of periods that never line up:
+         the camera is still travelling when the next shot takes over */
+      var ct = cam.clock, calm = $("stageArt").classList.contains("on") ? 0.35 : 1;
+      goal.rx += Math.sin(ct * 0.47) * 1.5 * calm;
+      goal.ry += Math.sin(ct * 0.31 + 1.7) * 2.4 * calm;
+      goal.rz += Math.sin(ct * 0.23 + 0.6) * 0.3 * calm;
+      goal.y += Math.sin(ct * 0.39 + 2.4) * h * 0.007 * calm;
+      goal.s = Math.min(goal.s, 1.06) + Math.sin(ct * 0.29) * 0.012 * calm;
       var amp = (0.35 + settings.stageIntensity * 1.1) * (0.55 + (stage.arc == null ? 0.55 : stage.arc) * 0.8) * (settings.stageStyle === "calma" ? 0.55 : settings.stageStyle === "concerto" ? 1.3 : settings.stageStyle === "cinema" ? 0.8 : 1);
-      goal.x *= amp; goal.y *= amp; goal.rx *= amp; goal.ry *= amp; goal.s = 1 + (goal.s - 1) * amp;
-      var omega = 1.3, decay = Math.exp(-omega * dt);
-      for (var key in cam) {
+      goal.x *= amp; goal.y *= amp; goal.rx *= amp; goal.ry *= amp; goal.rz *= amp; goal.s = Math.min(1.09, 1 + (goal.s - 1) * amp);
+      var omega = 0.9, decay = Math.exp(-omega * dt); /* slower spring: no opposite-side snap */
+      for (var key in camV) {
         var d = cam[key] - goal[key], j = (camV[key] + omega * d) * dt;
-        camV[key] = (camV[key] - omega * j) * decay;
+        camV[key] = Math.max(-2.5, Math.min(2.5, (camV[key] - omega * j) * decay));
         cam[key] = goal[key] + (d + j) * decay;
       }
       el.style.transform = "perspective(1400px) translate3d(" + cam.x.toFixed(2) + "px," + cam.y.toFixed(2) + "px,0) rotateX(" +
-        cam.rx.toFixed(3) + "deg) rotateY(" + cam.ry.toFixed(3) + "deg) scale(" + cam.s.toFixed(4) + ")";
+        cam.rx.toFixed(3) + "deg) rotateY(" + cam.ry.toFixed(3) + "deg) rotateZ(" + cam.rz.toFixed(3) + "deg) scale(" + cam.s.toFixed(4) + ")";
     }
 
     /* The highlighted word itself grows towards the centre and comes back:
@@ -756,7 +846,7 @@
       if (t < h.from - 300) { heroRest(h); stage.hero = null; return; }
       /* A spring, not a fixed curve: it overshoots a little going up and
          lands without bouncing, keeping its speed when it turns back. */
-      var up = t < out, goal = up ? 1 : 0, om = up ? 9.5 : 7.5, zeta = up ? 0.72 : 1;
+      var up = t < out, goal = up ? 1 : 0, om = up ? 9.5 : 7.5, zeta = up ? 0.95 : 1;
       var steps = Math.max(1, Math.ceil(dt / 0.008));
       for (var n = 0; playing && n < steps; n++) {
         h.v += (om * om * (goal - h.e) - 2 * zeta * om * h.v) * dt / steps;
@@ -832,7 +922,7 @@
         if (!live && it.e < 0.003 && it.dim < 0.003) { st.scale = st.translate = st.filter = st.zIndex = st.position = ""; return; }
         st.position = "relative";
         st.zIndex = i === now ? "2" : "1";
-        st.scale = (1 + 0.18 * it.e - 0.05 * it.dim).toFixed(4);
+        st.scale = (1 + 0.12 * it.e - 0.05 * it.dim).toFixed(4);
         st.translate = "0 " + (-0.07 * it.e).toFixed(4) + "em";
         st.filter = "blur(" + (5 * it.dim).toFixed(2) + "px) opacity(" + (1 - 0.45 * it.dim).toFixed(3) + ") drop-shadow(0 0 " +
           (0.28 * it.e).toFixed(3) + "em var(--accent))";
@@ -967,6 +1057,7 @@
     /* Largest size that fits both ways. With the cover on screen the line
        uses the lower 42% (moved there with transform, which glides). */
     function stageFit(line, withArt) {
+      if (line.dataset.regia) { plusFit(line); return; }
       var holder = $("stageText");
       var room = line.clientHeight * (withArt ? 0.42 : 1);
       var lo = 16, hi = Math.min(room * (withArt ? 0.7 : 0.5), holder.clientWidth * (withArt ? 0.11 : 0.24));
@@ -1000,6 +1091,101 @@
         stage.parts.push({ kind: "alone", age: -delays[i] / 1000, life: 2.2, x: ox + at.x + w.offsetWidth / 2, y: oy + at.y + w.offsetHeight / 2,
           vx: 0, vy: 0, r: Math.max(w.offsetWidth, w.offsetHeight) * 0.8 });
       });
+    }
+
+    /* Bridges: one movement that starts far out in the background and ends
+       on the words, in the order they are sung. The word answers when the
+       light reaches it, and the scene behind swells with it. */
+    var BRIDGES = ["scia", "anello", "fascio"], bridgeDeck = [], bridgeSince = 1;
+    function bridgeClear() {
+      stage.parts = stage.parts.filter(function (p) { return p.kind.indexOf("ponte") !== 0; });
+    }
+    function bridgeWord(word, delay, strong) {
+      stage.anims.push(word.animate(soft([
+        { filter: "brightness(1) drop-shadow(0 0 0em " + S.accent + ")", scale: "1" },
+        { filter: "brightness(1.5) drop-shadow(0 0 0.4em " + S.accent + ")", scale: strong ? "1.1" : "1.06", offset: 0.3 },
+        { filter: "brightness(1) drop-shadow(0 0 0em " + S.accent + ")", scale: "1" }
+      ]), { duration: 1300, delay: delay, composite: "add" }));
+    }
+    function bridgeStart(line, wordEls, words, spanMs) {
+      if (reducedMotionQuery.matches || !wordEls.length || spanMs < 1900 || ++bridgeSince < 2) return;
+      bridgeSince = 0;
+      if (!bridgeDeck.length) bridgeDeck = plusShuffle(BRIDGES.slice());
+      var kind = bridgeDeck.pop();
+      var holder = $("stageText"), box = holder.getBoundingClientRect(), canvas = $("stageFx"), base = canvas.getBoundingClientRect();
+      var W = canvas.clientWidth, H = canvas.clientHeight;
+      var ox = box.left - base.left + (box.width - holder.offsetWidth) / 2 + line.offsetLeft;
+      var oy = box.top - base.top + (box.height - holder.offsetHeight) / 2 + line.offsetTop;
+      var spots = wordEls.map(function (w) {
+        var at = inLine(w, line);
+        return { el: w, x: ox + at.x + w.offsetWidth / 2, y: oy + at.y + w.offsetHeight / 2, w: w.offsetWidth, h: w.offsetHeight };
+      });
+      var times = plusTiming(words, spanMs);
+      function part(p) { p.vx = p.vy = 0; p.x = p.x || 0; p.y = p.y || 0; stage.parts.push(p); }
+      if (kind === "scia") {
+        /* one comet per word, curving in from the edges of the screen */
+        spots.slice(0, 18).forEach(function (s, i) {
+          var fly = 0.85, land = Math.max(fly, times[i].from / 1000 + 0.45);
+          var left = s.x < W / 2;
+          part({ kind: "ponte-scia", age: -(land - fly), life: fly + 0.9, fly: fly, r: Math.max(10, s.h * 0.2),
+            x0: left ? -40 : W + 40, y0: i % 2 ? H * 0.95 : H * 0.05,
+            cx: left ? W * 0.12 : W * 0.88, cy: s.y, tx: s.x, ty: s.y });
+          bridgeWord(s.el, land * 1000, false);
+        });
+      } else if (kind === "anello") {
+        /* rings close in from the whole screen onto the longest word, then
+           the light goes back out through the line */
+        var key = words.reduce(function (a, b, i) { return b.length > words[a].length ? i : a; }, 0);
+        key = Math.min(key, spots.length - 1);
+        var c = spots[key], fall = Math.min(1.6, Math.max(1, times[key].from / 1000 + 0.6));
+        for (var r = 0; r < 3; r++) part({ kind: "ponte-anello", age: -r * 0.18, life: fall, x: c.x, y: c.y, from: Math.max(W, H) * 0.75, to: c.w * 0.55 });
+        spots.forEach(function (s, i) { bridgeWord(s.el, (fall + 0.3) * 1000 + Math.abs(i - key) * 130, i === key); });
+        part({ kind: "ponte-fiore", age: -(fall + 0.3), life: 1.7, x: c.x, y: c.y, from: c.w * 0.5, to: Math.max(W, H) * 0.7 });
+      } else {
+        /* a slanted blade of light crosses the scene and ignites each word */
+        var dur = clamp(spanMs / 1000 * 0.45, 1.6, 3.2);
+        part({ kind: "ponte-fascio", age: -0.35, life: dur });
+        spots.forEach(function (s) {
+          var u = (s.x + (s.y - H / 2) * 0.35 + W * 0.25) / (W * 1.5);
+          bridgeWord(s.el, (0.35 + clamp(u, 0, 1) * dur - 0.2) * 1000, false);
+        });
+      }
+    }
+    function bridgeDraw(ctx, p, W, H) {
+      var u = clamp(p.age / p.life, 0, 1);
+      if (p.kind === "ponte-scia") {
+        var q = clamp(p.age / p.fly, 0, 1), sprite = glowSprite();
+        if (q >= 1) {
+          /* landed: the light spreads under the word and dies down */
+          if (!p.hit) { p.hit = true; scenes.kickGoal = Math.min(1, scenes.kickGoal + 0.35); }
+          var a = (p.age - p.fly) / (p.life - p.fly), rr = p.r * (3 + a * 5);
+          ctx.globalAlpha = 0.6 * (1 - a) * (1 - a);
+          ctx.drawImage(sprite, p.tx - rr * 1.6, p.ty - rr, rr * 3.2, rr * 2);
+          return;
+        }
+        for (var k = 0; k < 14; k++) {
+          var e = smooth(Math.max(0, q - k * 0.022)), m = 1 - e;
+          var x = m * m * p.x0 + 2 * m * e * p.cx + e * e * p.tx, y = m * m * p.y0 + 2 * m * e * p.cy + e * e * p.ty;
+          var s = p.r * (1 - k / 16) * 1.6;
+          ctx.globalAlpha = Math.min(1, q * 4) * (1 - k / 14) * 0.85;
+          ctx.drawImage(sprite, x - s, y - s, s * 2, s * 2);
+          if (!k) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, p.r * 0.22, 0, 6.283); ctx.fill(); }
+        }
+      } else if (p.kind === "ponte-anello" || p.kind === "ponte-fiore") {
+        var out = p.kind === "ponte-fiore", g = out ? 1 - Math.pow(1 - u, 3) : u * u * (3 - 2 * u);
+        var rad = p.from + (p.to - p.from) * g;
+        if (!out && u > 0.9) scenes.kickGoal = 1;
+        ctx.strokeStyle = S.accent; ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(1, rad), Math.max(1, rad * 0.55), 0, 0, 6.283);
+        ctx.globalAlpha = (out ? (1 - u) : Math.sin(Math.PI * u)) * 0.16; ctx.lineWidth = 22; ctx.stroke();
+        ctx.globalAlpha *= 3.5; ctx.lineWidth = 2; ctx.stroke();
+      } else {
+        var cx = -W * 0.25 + u * W * 1.5, bw = W * 0.16, lean = H * 0.175;
+        var grad = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
+        grad.addColorStop(0, S.accent + "00"); grad.addColorStop(0.5, S.accent); grad.addColorStop(1, S.accent + "00");
+        ctx.globalAlpha = Math.sin(Math.PI * u) * 0.34; ctx.fillStyle = grad;
+        ctx.transform(1, 0, -0.35, 1, lean, 0); ctx.fillRect(cx - bw, 0, bw * 2, H); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        scenes.kickGoal = Math.max(scenes.kickGoal, Math.sin(Math.PI * u) * 0.7);
+      }
     }
 
     /* Background director: a primary scene from the words, a secondary

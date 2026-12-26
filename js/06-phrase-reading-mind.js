@@ -221,13 +221,13 @@
           if (key && !own) { scene = key; own = true; strength = 1; }
         });
       }
-      /* al massimo tre emoji, le più sicure, mai due uguali */
+      /* al massimo cinque emoji, le più sicure, mai due uguali */
       var seen = {}, keep = {};
       Object.keys(here.emo).sort(function (a, b) { return here.emo[b].w - here.emo[a].w; }).forEach(function (wi) {
         var e = here.emo[wi];
-        if (!seen[e.icon] && Object.keys(keep).length < 3) { seen[e.icon] = 1; keep[wi] = e; }
+        if (!seen[e.icon] && Object.keys(keep).length < 5) { seen[e.icon] = 1; keep[wi] = e; }
       });
       return { scene: scene, own: own, strength: strength, emo: keep, fx: own ? MIND[scene].fx.filter(function (n) { return STAGE_FX[n]; }) : [],
-        rain: own && total[scene] >= 4 ? MIND[scene] : null };
+        rain: own && total[scene] >= 2.5 ? MIND[scene] : null };
     }
 

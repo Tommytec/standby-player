@@ -1,6 +1,6 @@
 "use strict";
     /* ============ sfondi di scena: continui, legati solo al tempo ============ */
-    var scenes = { layers: [], t: 0, speed: 1, lift: 0, chorus: false, quiet: false };
+    var scenes = { layers: [], t: 0, speed: 1, lift: 0, chorus: false, quiet: false, kick: 0, kickB: 0, kickGoal: 0 };
     function sceneSet(name, strength) {
       var top = scenes.layers[scenes.layers.length - 1];
       if (top && top.name === name && top.goal) { top.goal = strength; return; }
@@ -9,7 +9,7 @@
       var again = scenes.layers.filter(function (l) { return l.name === name; })[0];
       if (again) { scenes.layers.splice(scenes.layers.indexOf(again), 1); again.goal = strength; scenes.layers.push(again); }
       else scenes.layers.push({ name: name, a: 0, goal: strength });
-      while (scenes.layers.length > 3) scenes.layers.shift();
+      while (scenes.layers.length > 3 && scenes.layers[0].a < 0.05) scenes.layers.shift();
     }
     /* numeri stabili tra 0 e 1: ogni elemento ha sempre lo stesso posto */
     function sr(i, k) { var v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
@@ -458,6 +458,25 @@
         sceneDrift(36, t, w, h, 0.07, true, function (i, x, y, z, f) { sceneGlow(c, x, y, 7 + z * 16, 7 + z * 16, cols[i % 6], 0.55 * f); });
       }
     };
+    /* The background answers the words: it is shoved the same way the old
+       line leaves, on a critically damped spring, so it glides back. */
+    var push = { x: 0, y: 0, vx: 0, vy: 0 };
+    function scenePush(turn) {
+      if (reducedMotionQuery.matches || !turn) return;
+      var to = String(turn.out.translate).split(" ");
+      var x = parseFloat(to[0]) || 0, y = parseFloat(to[1]) || 0, n = Math.hypot(x, y);
+      var force = 90 * (0.4 + settings.stageIntensity * 0.6);
+      if (n) { push.vx += x / n * force; push.vy += y / n * force; }
+      scenes.kickGoal = Math.min(1, scenes.kickGoal + 0.3);
+    }
+    function pushStep(dt) {
+      var om = 2.2, decay = Math.exp(-om * dt);
+      ["x", "y"].forEach(function (k) {
+        var v = "v" + k, j = (push[v] + om * push[k]) * dt;
+        push[v] = (push[v] - om * j) * decay;
+        push[k] = (push[k] + j) * decay;
+      });
+    }
     function sceneDraw(dt, playing) {
       var canvas = $("stageScene");
       if (!canvas) return;
@@ -465,22 +484,44 @@
       var c = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
       c.clearRect(0, 0, w, h);
       if (reducedMotionQuery.matches || !settings.stageReactive) return;
-      /* in pausa rallenta fino a fermarsi, poi riparte piano */
-      scenes.speed += ((playing ? 1 : 0) - scenes.speed) * (1 - Math.exp(-dt * 2.5));
+      /* in pausa rallenta fino a un respiro lento, poi riparte piano */
+      scenes.speed += ((playing ? 1 : 0.18) - scenes.speed) * (1 - Math.exp(-dt * 2.5));
       var arc = stage.arc == null ? 0.55 : stage.arc;
       /* ritornello: la scena si accende e accelera; pausa strumentale: si abbassa */
       scenes.lift += ((scenes.chorus ? 1 : scenes.quiet ? -0.6 : 0) - scenes.lift) * (1 - Math.exp(-dt * 1.2));
       scenes.t += dt * scenes.speed * (settings.stageStyle === "calma" ? 0.65 : 0.8 + arc * 0.4) * (1 + scenes.lift * 0.35);
+      /* the scene swells when a bridge of light reaches the words */
+      var soften = 1 - Math.exp(-dt * 7);
+      scenes.kickB += (scenes.kickGoal - scenes.kickB) * soften;
+      scenes.kick += (scenes.kickB - scenes.kick) * soften;
+      scenes.kickGoal *= Math.exp(-dt * 2.6);
+      pushStep(dt);
       scenes.layers = scenes.layers.filter(function (l) {
-        l.a += (l.goal - l.a) * (1 - Math.exp(-dt * 1.7));
+        /* two stages: the fade starts softly as well as ending softly */
+        var k = 1 - Math.exp(-dt * 2.4);
+        l.b = (l.b || 0) + (l.goal - (l.b || 0)) * k;
+        l.a += (l.b - l.a) * k;
         if (!l.goal && l.a < 0.01) return false;
         c.save();
-        c.globalAlpha = clamp(l.a * (0.55 + settings.stageIntensity * 0.55) * (1 + scenes.lift * 0.3), 0, 1);
+        /* a new scene settles in from slightly closer, the old one drifts past */
+        /* the zoom has its own easing: tying it to the alpha made it jump
+           whenever the strength of the scene changed */
+        if (l.z == null) l.z = 0.07;
+        l.z += ((l.goal ? 0 : 0.07) - l.z) * (1 - Math.exp(-dt * 1.4));
+        /* parallax: the far layer drifts against the camera that moves the
+           words; the extra 5% of zoom keeps the edges off screen */
+        var zoom = 1.18 + l.z + 0.035 * scenes.kick; /* overscan: camera/push never uncover an edge */
+        c.translate(w / 2 - cam.ry * w * 0.0022 + push.x, h / 2 + cam.rx * h * 0.003 - cam.y * 0.6 + push.y);
+        c.rotate(-cam.rz * 0.004);
+        c.scale(zoom, zoom); c.translate(-w / 2, -h / 2);
+        c.globalAlpha = clamp(l.a * (0.55 + settings.stageIntensity * 0.55) * (1 + scenes.lift * 0.3 + scenes.kick * 0.5), 0, 1);
         /* sceneGlow e le forme usano il proprio alfa sopra quello del livello */
         SCENE_DRAW[l.name](c, w, h, scenes.t);
         c.restore();
         return true;
       });
+      if (playing && settings.stageReactive) worldTick(dt);
+      plusDepth(c, w, h, scenes.t);
       if (scenes.lift > 0.02 && scenes.layers.length) {
         c.globalAlpha = scenes.lift;
         sceneGlow(c, w / 2, h * 0.5, w * 0.55, h * 0.6, "255,240,220", 0.09 + 0.03 * Math.sin(scenes.t * 1.6));
@@ -509,9 +550,18 @@
     function stageShowInner(text, spanMs, intro) {
       var holder = $("stageText");
       heroDrop();
+      bridgeClear();
       var old = stage.el;
       var withArt = !!(intro && text);
-      while (holder.children.length > 1) holder.removeChild(holder.firstChild);
+      /* very short lines can leave two still on their way out: the oldest one
+         finishes its fade quickly instead of blinking off */
+      Array.prototype.forEach.call(holder.children, function (node, i) {
+        if (node === old || node._leaving) return;
+        node._leaving = true;
+        var quick = node.animate([{ opacity: 0 }], { duration: 220, fill: "forwards" });
+        quick.onfinish = function () { node.remove(); };
+      });
+      while (holder.children.length > 4) holder.removeChild(holder.firstChild);
       var turn = nextTurn();
       var turnMs = Math.min(1500, Math.max(900, spanMs * 0.55)), turnEase = "cubic-bezier(0.32, 0.72, 0, 1)";
       if (old) {
@@ -534,12 +584,25 @@
       var semantic = mind && mind.fx.length ? { fx: mind.fx, bg: null } : null;
       scenes.chorus = !!isChorus;
       scenes.quiet = /^[•\s]*$/.test(text);
-      if (settings.stageReactive) sceneSet(mind ? mind.scene : (scenes.layers.length ? scenes.layers[scenes.layers.length - 1].name : null), mind ? mind.strength : 0.6);
+      if (settings.stageReactive) { var sceneName = plusScene(mind); sceneSet(sceneName, mind && sceneName === mind.scene ? mind.strength : 1); }
       else sceneSet(null);
+      var regia = plusPickRegia(text, spanMs, withArt);
+      if (isChorus) plusEdge((stage.arc || 0) > 0.6);
+      if (regia) {
+        var special = plusBuild(regia, text, spanMs, holder, mind);
+        stage.el = special;
+        stage.settled = 0;
+        special.animate([Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.in), { opacity: 1, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" }],
+          { duration: turnMs, easing: turnEase, fill: "backwards" });
+        stageAlive(special, []);
+        scenePush(turn);
+        stage.fx = (stage.fx + 1) % STAGE_BG.length;
+        stage.since = 0;
+        stageBurst("polvere", 0.3);
+        return;
+      }
       var name = isChorus ? stage.chorusFx[chorusKey]
-        : semantic && semantic.fx && semantic.fx.length ? semantic.fx[Math.floor(Math.random() * semantic.fx.length)]
-        : /[!?]$/.test(text.trim()) ? ["impatto","manifesto","ondaurto","battito"][Math.floor(Math.random() * 4)]
-        : stageDraw(energy);
+        : plusPickFx(semantic ? semantic.fx : /[!?]$/.test(text.trim()) ? ["impatto","manifesto","ondaurto","battito"] : null);
       if (settings.stageChorus && chorusKey.length > 8 && !stage.chorusFx[chorusKey]) stage.chorusFx[chorusKey] = name;
       if (name === "copertina" && !S.coverUrl) name = stageDraw(energy);
       if (S.coverUrl) $("stageText").style.setProperty("--stage-cover", 'url("' + S.coverUrl + '")');
@@ -630,7 +693,7 @@
           var dur = (calmIn ? 300 : fx.dur * 1.4) * squeeze;
           settled = Math.max(settled, d + dur);
           var from = calmIn ? { opacity: 0 } : gentle(fx.from(fx.unit === "ch" ? counter : i));
-          var frames = [].concat(from, Object.assign({ opacity: 1, offset: 1 }, calmIn ? {} : fx.to));
+          var frames = [].concat(from, Object.assign({ opacity: 1, offset: 1, transform: "none", translate: "0 0", scale: "1", rotate: "0deg", filter: "blur(0px)" }, calmIn ? {} : fx.to));
           stage.anims.push(el.animate(frames,
             { duration: dur, delay: d, easing: fx.ease || OUT, fill: "both" }));
           if (fx.wave && !calmIn) {
@@ -658,8 +721,12 @@
       }
       /* Long lines keep moving: a new gesture every few seconds. */
       var holdFrom = plan ? Math.max(settled, plan.peak + plan.hold + plan.fall + 900) : settled;
-      if (!calmIn && !focusing && spanMs - holdFrom > 1600) stageHolds(line, holdFrom, spanMs, !!fx.loop);
-      if (focusing) focusStart(wordEls, words, spanMs);
+      if (focusing) {
+        focusStart(wordEls, words, spanMs);
+        holdFrom = Math.max(settled, stage.focus.end + 250);
+      }
+      if (!calmIn && spanMs - holdFrom > 1600) stageHolds(line, holdFrom, spanMs, !!fx.loop);
+      stageAlive(line, wordEls);
       stage.fx = (stage.fx + 1) % STAGE_BG.length;
       stage.since = 0;
       if (sceneActive()) stageBurst("polvere", 0.3);
@@ -670,6 +737,7 @@
         else if ((stage.arc || 0) > 0.72) stageBurst("nebulosa", 0.7);
       }
       stageWordBurst(line, wordEls, longest, semantic);
+      if (!withArt) bridgeStart(line, wordEls, words, spanMs);
       if (isChorus && !reducedMotionQuery.matches) {
         stage.chorusSeen = stage.chorusSeen || {};
         var seen = stage.chorusSeen[chorusKey] = (stage.chorusSeen[chorusKey] || 0) + 1;
@@ -689,6 +757,7 @@
         }
       }
       if (old && turn.out.translate !== "0 0 0") stageLift();
+      scenePush(turn);
       if (!settings.stageEmoji) return;
       if (!settings.stageReactive) themes.forEach(stageEmojiRain);
       else if (mind && mind.rain && (stage.rainScene !== mind.scene || stage.index - stage.rainAt > 3 || stage.index < stage.rainAt)) {
@@ -758,7 +827,9 @@
             if (a.updatePlaybackRate) a.updatePlaybackRate(rate); else a.playbackRate = rate;
           }
         }
-        if (playing && a.playState === "paused") a.play();
+        if (playing && a.playState === "paused") {
+          if (a.currentTime >= a.effect.getComputedTiming().endTime) a.finish(); else a.play();
+        }
         else if (!playing && a.playState === "running") a.pause();
       });
       if (stage.heroPlan && t >= stage.heroPlan.from && playing) {
@@ -833,7 +904,11 @@
         p.vx *= dyn; p.vy *= dyn;
         stage.parts.push(p);
       }
-      if (stage.parts.length > 340) stage.parts.splice(0, stage.parts.length - 340);
+      /* too many: the oldest fade out over half a second instead of vanishing */
+      for (var x = 0; x < stage.parts.length - 340; x++) {
+        var old = stage.parts[x], left = old.life - old.age;
+        if (old.age > 0 && left > 0.5) { var k = old.age / old.life; k = Math.max(k, 1 - k); old.life = 0.5 / (1 - k + 0.001); old.age = old.life * k; }
+      }
     }
     var glow = { color: "", canvas: null };
     function glowSprite() {
@@ -869,10 +944,12 @@
       }
       heroStep(dt, effectivePlaying());
       focusStep(dt, effectivePlaying());
-      if (!effectivePlaying()) dt = 0;
+      stage.flow = (stage.flow == null ? 1 : stage.flow) + ((effectivePlaying() ? 1 : 0.15) - (stage.flow == null ? 1 : stage.flow)) * (1 - Math.exp(-dt * 2.5));
+      dt *= stage.flow;
+      var damping = Math.pow(0.97, dt * 60); /* same braking at 30, 60 or 120 fps */
       stage.since = (stage.since || 0) + dt;
       var evolveEvery = 7.5 - (stage.arc == null ? 0.55 : stage.arc) * 3.2 - settings.stageIntensity * 0.9;
-      if (stage.since > evolveEvery && !sceneActive()) { stage.since = 0; stage.fx = (stage.fx + 1 + Math.floor(Math.random() * 5)) % STAGE_BG.length;
+      if (stage.since > evolveEvery && effectivePlaying() && !sceneActive()) { stage.since = 0; stage.fx = (stage.fx + 1 + Math.floor(Math.random() * 5)) % STAGE_BG.length;
         stageBurst(null, 0.8);
         var evolved = STAGE_BG[stage.fx];
         if (BG_SECONDARY[evolved]) stageBurst(BG_SECONDARY[evolved], 0.3); }
@@ -885,9 +962,11 @@
         ctx.globalAlpha = fade * (p.kind === "anelli" || p.kind === "bolle" ? 0.3 : 0.7);
         ctx.fillStyle = ctx.strokeStyle = p.kind === "stelle" ? "#fff" : S.accent;
         ctx.beginPath();
-        if (p.kind === "alone") {
+        if (p.kind.indexOf("ponte") === 0) {
+          bridgeDraw(ctx, p, canvas.width, canvas.height);
+        } else if (p.kind === "alone") {
           var q = p.age / p.life, rr = p.r * (0.6 + 0.9 * (1 - Math.pow(1 - q, 3)));
-          ctx.globalAlpha = Math.pow(Math.sin(Math.PI * Math.sqrt(q)), 2) * 0.38;
+          ctx.globalAlpha = Math.pow(Math.sin(Math.PI * Math.sqrt(q)), 2) * (settings.stageWorlds && PLUS_WORLDS[world.name] ? 0.18 : 0.38);
           ctx.drawImage(glowSprite(), p.x - rr * 1.3, p.y - rr * 0.8, rr * 2.6, rr * 1.6);
         } else if (p.kind === "urto") {
           var u = p.age / p.life, grow = 1 - Math.pow(1 - u, 3);
@@ -942,7 +1021,7 @@
           [1, 2, 4].forEach(function (bit) { for (var e = 0; e < 8; e++) if (!(e & bit)) { ctx.moveTo(pts[e][0], pts[e][1]); ctx.lineTo(pts[e | bit][0], pts[e | bit][1]); } });
           ctx.stroke();
         } else if (p.kind === "emoji") {
-          if (p.move === "scoppia") { p.vx *= 0.97; p.vy *= 0.97; }
+          if (p.move === "scoppia") { p.vx *= damping; p.vy *= damping; }
           var sway = Math.sin(p.age * (p.move === "onda" ? 4 : 2) + p.phase);
           ctx.globalAlpha = Math.min(1, fade * 1.6) * 0.9;
           ctx.translate(p.x + (p.move === "sale" || p.move === "cade" ? sway * 18 : 0), p.y + (p.move === "onda" || p.move === "galleggia" ? sway * 22 : 0));
@@ -1033,7 +1112,7 @@
           ctx.globalAlpha = fade * 0.4; ctx.fillStyle = "hsla(" + ((p.hue + p.age * 40) % 360) + ",85%,68%,0.55)";
           ctx.beginPath(); ctx.moveTo(0, -p.r); ctx.lineTo(p.r * 0.8, p.r * 0.7); ctx.lineTo(-p.r * 0.8, p.r * 0.7); ctx.closePath(); ctx.fill(); ctx.restore();
         } else if (p.kind === "anelli") { p.r += 130 * dt; ctx.lineWidth = 2; ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.stroke(); }
-        else if (p.kind === "scintille") { p.vx *= 0.97; p.vy *= 0.97; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); ctx.stroke(); }
+        else if (p.kind === "scintille") { p.vx *= damping; p.vy *= damping; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); ctx.stroke(); }
         else { ctx.arc(p.x, p.y, p.r, 0, 6.283); if (p.kind === "bolle") { ctx.lineWidth = 1.5; ctx.stroke(); } else ctx.fill(); }
         return true;
       });
