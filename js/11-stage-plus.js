@@ -416,7 +416,7 @@
       }
       if (world.hold > 0) world.hold--;
       if (world.hold > 0) return world.name;
-      if (!settings.stageWorlds) return (world.name = null);
+      if (!settings.stageWorlds) return (world.name = flowNext(FLOW_SCENES.indexOf(world.name) < 0 && world.name !== null));
       if (--world.lines < 0) return worldNext();
       return world.name;
     }
@@ -458,7 +458,7 @@
 
     /* two planes of slow dust in front of every scene, for depth */
     function plusDepth(c, w, h, t) {
-      if (!settings.stageWorlds || !scenes.layers.length) return;
+      if (!scenes.layers.length) return;
       sceneDrift(18, t, w, h, 0.022, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * 4, z * 4, "255,255,255", 0.32 * f); });
       sceneDrift(5, t + 40, w, h, 0.04, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * h * 0.07, z * h * 0.07, "200,215,255", 0.1 * f); });
     }

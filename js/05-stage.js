@@ -21,7 +21,6 @@
       neon:     { unit: "ch", dur: 650, stagger: 40, cls: "st-neon", from: function () { return { opacity: 0, filter: "brightness(0.3) blur(6px)" }; } },
       vortice:  { unit: "word", dur: 1300, from: function (i) { return { opacity: 0, filter: "blur(10px)", transform: "translateY(" + (i % 2 ? 0.8 : -0.8) + "em) rotate(" + (i % 2 ? 10 : -10) + "deg) scale(0.6)" }; } },
       manifesto:{ unit: "word", dur: 650, ease: POP, cls: "st-stack", from: function (i) { return { opacity: 0, transform: "translateX(" + (i % 2 ? 1 : -1) + "em) scale(1.8)" }; } },
-      porte:    { unit: "word", dur: 900, from: function (i) { return { opacity: 0, transformOrigin: "0% 50%", transform: "rotateY(" + (i % 2 ? -95 : 95) + "deg)" }; } },
       elastico: { unit: "word", dur: 1300, from: function () { return { opacity: 0, transform: "scale(0.7,1.3)" }; } },
       pioggia:  { unit: "ch", dur: 900, stagger: 8, from: function () { return { opacity: 0, filter: "blur(6px)", transform: "translateY(" + rnd(-5, -2) + "em) scaleY(2.2)" }; } },
       domino:   { unit: "ch", dur: 850, ease: POP, stagger: 40, from: function () { return { opacity: 0, transformOrigin: "50% 100%", transform: "rotate(-90deg)" }; } },
@@ -59,12 +58,9 @@
       copertina: { unit: "word", dur: 1100, cls: "st-copertina", from: function () { return { opacity: 0, filter: "blur(14px)", transform: "scale(1.25)" }; } },
       respiroluce: { unit: "word", dur: 700, cls: "st-neon", from: function () { return { opacity: 0, filter: "blur(16px)" }; },
         loop: function (k, i) { return [[{ opacity: 1 }, { opacity: 0.65 }, { opacity: 1 }], { duration: 1400, delay: i * 260, easing: "ease-in-out" }]; } },
-      cubo:     { unit: "word", dur: 1000, from: function () { return { opacity: 0, transformOrigin: "50% 50% -0.6em", transform: "rotateX(-100deg)" }; }, to: { transformOrigin: "50% 50% -0.6em" } },
-      carosello:{ unit: "word", dur: 1200, from: function (i) { return { opacity: 0, transformOrigin: "50% 50% -5em", transform: "rotateY(" + (i % 2 ? -80 : 80) + "deg)" }; }, to: { transformOrigin: "50% 50% -5em" } },
       ventaglio:{ unit: "ch", dur: 900, stagger: 22, from: function () { return { opacity: 0, transformOrigin: "0% 50%", transform: "translateZ(-200px) rotateY(100deg)" }; }, to: { transformOrigin: "0% 50%" } },
       iperspazio: { unit: "ch", dur: 900, stagger: 14, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateZ(700px) translate(" + rnd(-2, 2) + "em," + rnd(-1, 1) + "em)" }; } },
-      rilievo:  { unit: "word", dur: 900, cls: "st-rilievo", from: function () { return { opacity: 0, transform: "translateZ(-500px) rotateY(60deg)" }; },
-        loop: function (k, i) { return [[{ rotate: "0 1 0 -16deg" }, { rotate: "0 1 0 16deg" }, { rotate: "0 1 0 -16deg" }], { duration: 4200, delay: i * 180, easing: "ease-in-out" }]; } },
+      rilievo:  { unit: "word", dur: 900, cls: "st-rilievo", from: function () { return { opacity: 0, transform: "translateZ(-500px) rotateX(40deg)" }; } },
       zoomlento: { unit: "word", dur: 1600, from: function () { return { opacity: 0, transform: "scale(0.45)" }; } },
       zoomdentro: { unit: "word", dur: 1400, from: function () { return { opacity: 0, filter: "blur(10px)", transform: "scale(2.2)" }; } },
       zoomfuoco: { unit: "ch", dur: 1100, stagger: 18, from: function () { return { opacity: 0, filter: "blur(12px)", transform: "scale(1.8)" }; } },
@@ -75,7 +71,6 @@
       decollo:  { unit: "word", dur: 1200, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateY(2.2em) scale(0.8)" }; } },
       fontana:  { unit: "ch", dur: 1100, stagger: 22, from: function () { return { opacity: 0, transform: "translateY(2em) rotate(" + rnd(-14, 14) + "deg)" }; } },
       apertura: { unit: "word", dur: 1100, from: function () { return { opacity: 1, clipPath: "inset(-20% 50% -20% 50%)" }; }, to: { clipPath: "inset(-20% -10% -20% -10%)" } },
-      libro:    { unit: "word", dur: 1200, from: function () { return { opacity: 0, transformOrigin: "0% 50%", transform: "rotateY(-85deg)" }; }, to: { transformOrigin: "0% 50%" } },
       nastro:   { unit: "ch", dur: 1000, stagger: 26, from: function (k) { return { opacity: 0, transform: "translate(1.2em," + (Math.sin(k * 0.9) * 0.9).toFixed(2) + "em)" }; } },
       marea:    { unit: "ch", dur: 1500, stagger: 30, from: function (k) { return { opacity: 0, filter: "blur(6px)", transform: "translateY(" + (Math.sin(k * 0.6) * 1.2).toFixed(2) + "em)" }; } },
       prisma:   { unit: "word", dur: 1500, from: function () { return { opacity: 0, filter: "blur(14px) hue-rotate(180deg) saturate(3)", transform: "scale(1.3)" }; }, to: { filter: "blur(0px) hue-rotate(0deg) saturate(1)" } },
@@ -123,7 +118,6 @@
         loop: function (k) { return [[{ translate: "0 0" }, { translate: "0.02em -0.05em" }, { translate: "-0.02em -0.02em" }, { translate: "0 0" }], { duration: 900, delay: k * 55, easing: "ease-in-out" }]; } },
       specchio: { unit: "word", dur: 1200, cls: "st-specchio", from: function () { return { opacity: 0, transformOrigin: "50% 100%", transform: "rotateX(-72deg) translateY(0.4em)" }; } },
       costellazione:{ unit: "ch", dur: 1200, stagger: 30, cls: "st-costellazione", from: function () { return { opacity: 0, transform: "translate(" + rnd(-1.6,1.6) + "em," + rnd(-1.2,1.2) + "em) scale(0.2)" }; } },
-      rotolo:   { unit: "word", dur: 1200, cascade: 150, from: function () { return { opacity: 0, transformOrigin: "0% 50%", transform: "rotateY(-88deg) translateZ(-160px)" }; } },
       glitch:   { unit: "ch", dur: 650, stagger: 14, cls: "st-glitch", from: function () { return { opacity: 0, transform: "translateX(" + rnd(-0.5,0.5) + "em) skewX(" + rnd(-28,28) + "deg)" }; } },
       pioggialettere:{ unit: "ch", dur: 1100, stagger: 16, from: function () { return { opacity: 0, filter: "blur(4px)", transform: "translateY(-2.6em) scaleY(1.7)" }; } },
       ondaurto: { unit: "word", dur: 800, ease: POP, from: function (i, n) { var d = (i - (n - 1) / 2); return { opacity: 0, transform: "translateX(" + (d * 0.55) + "em) scale(0.5)" }; } },
@@ -514,11 +508,20 @@
     ("the a an and or but if then else when while of at by for with about into through after over between out against during without before under around among it its this that these those i you he she we they me him her us them my your his our their mine yours am is are was were be been being have has had do does did will would shall should can could may might must not no yes so too very just as to in on off up down here there all any both each few more most other some such only own same than now il lo la i gli le un uno una di a da in con su per tra fra e o ma se che non mi ti ci vi si ne del dello della dei degli delle al allo alla ai agli alle dal dallo dalla nel nello nella sul sullo sulla e sono sei siamo siete era erano ho hai ha abbiamo avete hanno io tu lui lei noi voi loro mio tuo suo nostro vostro questo questa quello quella qui qua li dove quando come perche anche ancora gia sempre mai piu meno molto poco tutto tutta tutti tutte altro altra altri altre stesso stessa").split(" ").forEach(function (w) { STAGE_STOP[w] = 1; });
     var IT_IN_ENGLISH = {};
     ("can cane come mare sole luna casa porta rosa pesca canto banco foglio vite sole2 come2 ora ore aria alma vita morte notte giorno amore cuore bacio fiore neve pioggia vento cielo terra acqua fuoco luce ombra sogno tempo strada citta mondo vita").split(" ").forEach(function (w) { IT_IN_ENGLISH[w] = 1; });
+    function wordSet(s) { var o = Object.create(null); s.split(" ").forEach(function (w) { o[w] = 1; }); return o; }
+    var LANG_WORDS = {
+      en: wordSet("the and you your with that this have from they know want been good much some time very when here just like long make many more only over such take than them well were what will would it can be to at night love im dont cant wont youre ive ill is are was my me we she he her his our their of on for but so if all out up oh yeah baby never ever got gonna wanna one day away heart feel let now how why who"),
+      it: wordSet("che non sono come della delle nella questo questa quello anche ancora amore cuore notte giorno vita tempo sempre mai piu molto tutto io tu noi voi loro mio tuo suo il lo la le gli di da nel con per una un se ma mi ti ci vi sei sto sta era fra tra del alla dal sul mia tua sua sole senza quando dove perche cosi solo gia poi qui ora"),
+      es: wordSet("el los las que yo tu pero porque quiero corazon contigo conmigo estoy eres para por una un mas muy nunca siempre noche vida cuando donde como tengo quien ahora eso esta este mi te del al y es son voy bien sin")
+    };
     function stageLineLanguage(text) {
-      var words = text.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(Boolean);
-      var en = words.filter(function (w) { return /^(the|and|you|your|with|that|this|have|from|they|know|want|been|good|much|some|time|very|when|come|here|just|like|long|make|many|more|only|over|such|take|than|them|well|were|what|will|would|it|can|be|to|at|night|late|hard|tell|difference)$/.test(w); }).length;
-      var it = words.filter(function (w) { return /^(che|non|sono|come|della|delle|nella|questo|questa|quello|anche|ancora|amore|cuore|notte|giorno|vita|tempo|sempre|mai|piu|molto|tutto|io|tu|noi|voi|loro|mio|tuo|suo)$/.test(w); }).length;
-      return en > it ? "en" : it > en ? "it" : null;
+      var words = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2019](?=(t|s|re|ll|ve|m|d)\b)/g, "").replace(/[^a-z ]/g, " ").split(/\s+/).filter(Boolean);
+      var best = null, top = 0, tie = false;
+      ["it", "en", "es"].forEach(function (l) {
+        var n = words.filter(function (w) { return LANG_WORDS[l][w]; }).length;
+        if (n > top) { top = n; best = l; tie = false; } else if (n && n === top) tie = true;
+      });
+      return tie ? null : best;
     }
     var stageLang = { lines: null, lang: null, profile: null };
     function stageSongProfile() {
@@ -540,7 +543,7 @@
       var key = word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d").replace(/[\u2018\u2019\u00b4`]/g, "'")
         .replace(/^[^a-z]+/, "").replace(/^(l|d|un|nell|dell|sull|all|dall|quell|quest|bell|sant|m|t|c|s|n)'/, "").replace(/[^a-z].*$/, "");
       if (key.length < 3 || STAGE_STOP[key]) return null;
-      var lang = lineText ? stageLineLanguage(lineText) : stageSongProfile().lang;
+      var lang = lineText && stageLineLanguage(lineText) || stageSongProfile().lang;
       if (lang === "en" && IT_IN_ENGLISH[key]) return null;
       if (songIsCroatian()) return Object.prototype.hasOwnProperty.call(STAGE_WORDS_HR, key) ? STAGE_WORDS_HR[key] : null;
       var has = function (k) { return Object.prototype.hasOwnProperty.call(STAGE_WORDS, k); };
@@ -631,9 +634,6 @@
       { w: 1, out: { translate: "0 0 0", scale: "1.35" }, in: { translate: "0 0 0", scale: "0.6" } },
       /* dive through the old line, the new one surfaces from far away */
       { w: 2, out: { translate: "0 0 0", scale: "2.6" }, in: { translate: "0 0 0", scale: "0.3" } },
-      /* a turning zoom, both ways */
-      { w: 1, out: { translate: "0 0 0", scale: "1.9", rotate: "0 0 1 14deg" }, in: { translate: "0 0 0", scale: "0.45", rotate: "0 0 1 -14deg" } },
-      { w: 1, out: { translate: "0 0 0", scale: "0.4", rotate: "0 0 1 -12deg" }, in: { translate: "0 0 0", scale: "1.7", rotate: "0 0 1 10deg" } },
       /* side glides and diagonals */
       { w: 2, out: { translate: "-26% -6% 0", scale: "0.84" }, in: { translate: "26% 8% 0", scale: "0.94" } },
       { w: 2, out: { translate: "26% -6% 0", scale: "0.84" }, in: { translate: "-26% 8% 0", scale: "0.94" } },
@@ -661,7 +661,7 @@
       salto:   { dur: 2000, step: 50, frames: [{ translate: "0 0" }, { translate: "0 -0.16em" }, { translate: "0 0" }] },
       affondo: { dur: 2600, step: 40, frames: [{ translate: "0 0 0" }, { translate: "0 0 60px" }, { translate: "0 0 0" }] },
       dondolo: { dur: 2600, step: 40, frames: [{ rotate: "0 0 1 0deg" }, { rotate: "0 0 1 6deg" }, { rotate: "0 0 1 -4deg" }, { rotate: "0 0 1 0deg" }] },
-      colore:  { dur: 2600, step: 60, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.6) drop-shadow(0 0 0.25em var(--accent))" }, { filter: "brightness(1)" }] },
+      colore:  { dur: 2600, step: 140, words: true, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.6) drop-shadow(0 0 0.25em var(--accent))" }, { filter: "brightness(1)" }] },
       parole:  { dur: 1800, step: 260, words: true, frames: [{ scale: "1" }, { scale: "1.16" }, { scale: "1" }] },
       /* k = position, n = how many, row = visual line of a long phrase */
       contromarcia: { dur: 2800, step: 30, words: true, long: true, frames: function (k, n, row) { var x = (row % 2 ? -0.22 : 0.22) + "em 0"; return [{ translate: "0 0" }, { translate: x }, { translate: "0 0" }]; } },
@@ -718,6 +718,7 @@
           if (!hold.blink) options.composite = "add";
           /* the whole line already has its camera drift: add to it */
           stage.anims.push(el.animate(soft(frames), options));
+          if (hold.words && !hold.blink && frames.some(function (f) { return f.scale && f.scale !== "1"; })) lift(el, options.delay + options.duration * 0.2, options.duration * 0.6);
         });
         count++;
         var length = hold.dur * 1.25 + step * targets.length + (hold.rows ? hold.rows * tops.length : 0);
@@ -827,7 +828,7 @@
     /* On a line change the word is left where it is and leaves with its line. */
     function heroDrop() { stage.hero = null; stage.focus = null; }
     function heroRest(h) {
-      h.word.style.transform = "";
+      h.word.style.transform = h.word.style.zIndex = "";
       h.others.forEach(function (w) { w.style.filter = ""; w.style.scale = ""; });
       Array.prototype.forEach.call(h.word.querySelectorAll(".st-ch"), function (c) { c.style.translate = ""; c.style.color = ""; });
     }
@@ -846,7 +847,7 @@
       if (t < h.from - 300) { heroRest(h); stage.hero = null; return; }
       /* A spring, not a fixed curve: it overshoots a little going up and
          lands without bouncing, keeping its speed when it turns back. */
-      var up = t < out, goal = up ? 1 : 0, om = up ? 9.5 : 7.5, zeta = up ? 0.95 : 1;
+      var up = t < out, goal = up ? 1 : 0, om = up ? 8.2 : 7, zeta = 1;
       var steps = Math.max(1, Math.ceil(dt / 0.008));
       for (var n = 0; playing && n < steps; n++) {
         h.v += (om * om * (goal - h.e) - 2 * zeta * om * h.v) * dt / steps;
@@ -858,6 +859,7 @@
       var el = h.word, line = h.line, w = el.offsetWidth, hh = el.offsetHeight;
       var dx = line.clientWidth / 2 - (el.offsetLeft + w / 2), dy = line.clientHeight / 2 - (el.offsetTop + hh / 2);
       var big = Math.max(1.12, Math.min(line.clientWidth * 0.8 / w, line.clientHeight * 0.5 / hh, 3));
+      big = Math.min(big, Math.max(1.05, line.clientWidth * 0.92 / (w * 1.25)));
       var q = clamp((t - h.from) / (out + h.fall - h.from), 0, 1), rx = 0, ry = 0;
       /* keeps easing closer for as long as it is held */
       var s = (1 + (big - 1) * e) * (1 + 0.09 * smooth(q) * seen);
@@ -867,22 +869,32 @@
         var bump = Math.exp(-Math.pow((t - (h.peak + 120)) / 300, 2)) * seen;
         s *= 1 + bump * 0.5; rx = bump * 7; ry = Math.sin(q * 6.283) * 9 * e;
       }
-      if (h.move === "orbita") { ry = Math.sin(q * 6.283) * 24 * e; rx = Math.sin(q * 3.1416) * 7 * e; s *= 1 + Math.sin(q * 3.1416) * 0.07 * e; }
+      if (h.move === "orbita") { ry = Math.sin(q * 6.283) * 9 * e; rx = Math.sin(q * 3.1416) * 4 * e; s *= 1 + Math.sin(q * 3.1416) * 0.07 * e; }
       if (h.move === "respiro") s *= 1 + Math.sin(q * 3.1416) * 0.09 * e;
+      /* traiettorie aggiuntive: partono e tornano a zero */
+      var floatX = 0, roll = 0, env = Math.sin(q * Math.PI) * seen, ww = line.clientWidth;
+      if (h.move === "marea") { floatX = Math.sin(q * 6.283) * ww * 0.05 * env; floatY += Math.sin(q * 12.566) * hh * 0.09 * env; }
+      if (h.move === "altalena") { roll = Math.sin(q * 9.425) * 5 * env; floatX = Math.sin(q * 9.425) * ww * 0.025 * env; }
+      if (h.move === "avvicina") { s *= 1 + 0.22 * env * env; rx = -12 * env; }
+      if (h.move === "arco") { floatX = -Math.cos(q * Math.PI) * ww * 0.07 * env; floatY -= env * hh * 0.28; roll = -Math.cos(q * Math.PI) * 4 * env; }
+      /* mai oltre i bordi: limita grandezza e spostamento laterale */
+      var room = Math.max(0, (line.clientWidth * 0.94 - w * s) / 2);
+      floatX = room ? room * Math.tanh(floatX / room) : 0;
       /* The letters trail behind while it moves and straighten when it stops;
          while it is held a glint of light runs across them. */
-      var letters = el.querySelectorAll(".st-ch:not(.st-emo)"), count = letters.length;
+      var letters = h.letters || (h.letters = el.querySelectorAll(".st-ch:not(.st-emo)")), count = letters.length;
       var speed = clamp(h.v, -7, 7);
       var sweep = ((t - h.peak) / 70) - 2;
       Array.prototype.forEach.call(letters, function (c, i) {
-        var bend = -speed * 0.028 * Math.sin(Math.PI * (i + 0.5) / count) + speed * 0.012 * (i / count - 0.5);
+        var bend = 0;
         if (h.move === "onda") bend += Math.sin(t / 260 - i * 0.55) * 0.08 * seen;
         c.style.translate = "0 " + bend.toFixed(4) + "em";
         if (h.glint) c.style.color = t < out && Math.abs(i - sweep) < 1.5 ? "#fff" : "";
       });
-      var rz = -speed * 0.55;
+      var rz = -speed * 0.12 + roll;
       if (!h.burst && h.e > 0.85) { h.burst = true; stagePulse(); }
-      el.style.transform = "translate3d(" + (dx * e).toFixed(2) + "px," + (dy * e + floatY).toFixed(2) + "px," + (2 * e).toFixed(2) + "px) perspective(1600px) rotateZ(" + rz.toFixed(3) + "deg) rotateX(" + rx.toFixed(3) + "deg) rotateY(" + ry.toFixed(3) + "deg) scale(" + s.toFixed(4) + ")";
+      el.style.position = "relative"; el.style.zIndex = "6";
+      el.style.transform = "translate3d(" + (dx * e + floatX).toFixed(2) + "px," + (dy * e + floatY).toFixed(2) + "px," + (2 * e).toFixed(2) + "px) perspective(1600px) rotateZ(" + rz.toFixed(3) + "deg) rotateX(" + rx.toFixed(3) + "deg) rotateY(" + ry.toFixed(3) + "deg) scale(" + s.toFixed(4) + ")";
       h.others.forEach(function (o) {
         o.style.filter = "opacity(" + (1 - 0.86 * seen).toFixed(3) + ")";
         o.style.scale = (1 - 0.1 * seen).toFixed(4);
@@ -922,9 +934,13 @@
         if (!live && it.e < 0.003 && it.dim < 0.003) { st.scale = st.translate = st.filter = st.zIndex = st.position = ""; return; }
         st.position = "relative";
         st.zIndex = i === now ? "2" : "1";
+        var sig = it.e.toFixed(3) + "|" + it.dim.toFixed(3) + "|" + now;
+        if (sig === it.sig) return;
+        it.sig = sig;
         st.scale = (1 + 0.12 * it.e - 0.05 * it.dim).toFixed(4);
         st.translate = "0 " + (-0.07 * it.e).toFixed(4) + "em";
-        st.filter = "blur(" + (5 * it.dim).toFixed(2) + "px) opacity(" + (1 - 0.45 * it.dim).toFixed(3) + ") drop-shadow(0 0 " +
+        /* blurring words is the costliest part: dim only on a slow computer */
+        st.filter = quality.level ? "opacity(" + (1 - 0.5 * it.dim).toFixed(3) + ")" : "blur(" + (Math.round(20 * it.dim) / 4) + "px) opacity(" + (1 - 0.45 * it.dim).toFixed(3) + ") drop-shadow(0 0 " +
           (0.28 * it.e).toFixed(3) + "em var(--accent))";
       });
     }
@@ -1096,11 +1112,28 @@
     /* Bridges: one movement that starts far out in the background and ends
        on the words, in the order they are sung. The word answers when the
        light reaches it, and the scene behind swells with it. */
-    var BRIDGES = ["scia", "anello", "fascio"], bridgeDeck = [], bridgeSince = 1;
+    var BRIDGES = ["scia", "anello", "fascio", "condensa", "onda", "corrente", "gocce"], bridgeDeck = [], bridgeSince = 1;
     function bridgeClear() {
-      stage.parts = stage.parts.filter(function (p) { return p.kind.indexOf("ponte") !== 0; });
+      /* what is still on its way fades out instead of vanishing */
+      stage.parts = stage.parts.filter(function (p) {
+        if (p.kind.indexOf("ponte") !== 0) return true;
+        if (p.age < 0) return false;
+        if (!p.kill) { p.kill = 0.45; p.killAge = p.age; }
+        return true;
+      });
+    }
+    /* while a word is larger than usual it is painted above its neighbours */
+    function lift(el, delay, ms) {
+      if (!el.classList.contains("st-word")) return;
+      el.style.position = "relative";
+      stage.anims.push(el.animate([{ zIndex: 4 }, { zIndex: 4 }], { delay: delay, duration: ms }));
     }
     function bridgeWord(word, delay, strong) {
+      lift(word, delay, 1000);
+      if (quality.level === 2) {
+        stage.anims.push(word.animate(soft([{ scale: "1" }, { scale: strong ? "1.1" : "1.06", offset: 0.3 }, { scale: "1" }]), { duration: 1300, delay: delay, composite: "add" }));
+        return;
+      }
       stage.anims.push(word.animate(soft([
         { filter: "brightness(1) drop-shadow(0 0 0em " + S.accent + ")", scale: "1" },
         { filter: "brightness(1.5) drop-shadow(0 0 0.4em " + S.accent + ")", scale: strong ? "1.1" : "1.06", offset: 0.3 },
@@ -1108,8 +1141,9 @@
       ]), { duration: 1300, delay: delay, composite: "add" }));
     }
     function bridgeStart(line, wordEls, words, spanMs) {
-      if (reducedMotionQuery.matches || !wordEls.length || spanMs < 1900 || ++bridgeSince < 2) return;
-      bridgeSince = 0;
+      if (reducedMotionQuery.matches || !wordEls.length || spanMs < 1900) return;
+      /* two lines in three */
+      if (++bridgeSince % 3 === 0) return;
       if (!bridgeDeck.length) bridgeDeck = plusShuffle(BRIDGES.slice());
       var kind = bridgeDeck.pop();
       var holder = $("stageText"), box = holder.getBoundingClientRect(), canvas = $("stageFx"), base = canvas.getBoundingClientRect();
@@ -1121,6 +1155,12 @@
         return { el: w, x: ox + at.x + w.offsetWidth / 2, y: oy + at.y + w.offsetHeight / 2, w: w.offsetWidth, h: w.offsetHeight };
       });
       var times = plusTiming(words, spanMs);
+      if (FLOW_BRIDGES[kind]) {
+        var some = wordEls.slice(0, 16);
+        var when = FLOW_BRIDGES[kind](some, times, spanMs, W, H);
+        some.forEach(function (w, i) { bridgeWord(w, when(i), false); });
+        return;
+      }
       function part(p) { p.vx = p.vy = 0; p.x = p.x || 0; p.y = p.y || 0; stage.parts.push(p); }
       if (kind === "scia") {
         /* one comet per word, curving in from the edges of the screen */
@@ -1153,13 +1193,15 @@
     }
     function bridgeDraw(ctx, p, W, H) {
       var u = clamp(p.age / p.life, 0, 1);
+      var k0 = p.kill ? clamp(1 - (p.age - p.killAge) / p.kill, 0, 1) : 1;
+      if (p.draw) { p.draw(ctx, p, W, H, k0); return; }
       if (p.kind === "ponte-scia") {
         var q = clamp(p.age / p.fly, 0, 1), sprite = glowSprite();
         if (q >= 1) {
           /* landed: the light spreads under the word and dies down */
           if (!p.hit) { p.hit = true; scenes.kickGoal = Math.min(1, scenes.kickGoal + 0.35); }
           var a = (p.age - p.fly) / (p.life - p.fly), rr = p.r * (3 + a * 5);
-          ctx.globalAlpha = 0.6 * (1 - a) * (1 - a);
+          ctx.globalAlpha = k0 * 0.6 * (1 - a) * (1 - a);
           ctx.drawImage(sprite, p.tx - rr * 1.6, p.ty - rr, rr * 3.2, rr * 2);
           return;
         }
@@ -1167,7 +1209,7 @@
           var e = smooth(Math.max(0, q - k * 0.022)), m = 1 - e;
           var x = m * m * p.x0 + 2 * m * e * p.cx + e * e * p.tx, y = m * m * p.y0 + 2 * m * e * p.cy + e * e * p.ty;
           var s = p.r * (1 - k / 16) * 1.6;
-          ctx.globalAlpha = Math.min(1, q * 4) * (1 - k / 14) * 0.85;
+          ctx.globalAlpha = k0 * Math.min(1, q * 4) * (1 - k / 14) * 0.85;
           ctx.drawImage(sprite, x - s, y - s, s * 2, s * 2);
           if (!k) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, p.r * 0.22, 0, 6.283); ctx.fill(); }
         }
@@ -1176,14 +1218,14 @@
         var rad = p.from + (p.to - p.from) * g;
         if (!out && u > 0.9) scenes.kickGoal = 1;
         ctx.strokeStyle = S.accent; ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(1, rad), Math.max(1, rad * 0.55), 0, 0, 6.283);
-        ctx.globalAlpha = (out ? (1 - u) : Math.sin(Math.PI * u)) * 0.16; ctx.lineWidth = 22; ctx.stroke();
+        ctx.globalAlpha = k0 * (out ? (1 - u) : Math.sin(Math.PI * u)) * 0.16; ctx.lineWidth = 22; ctx.stroke();
         ctx.globalAlpha *= 3.5; ctx.lineWidth = 2; ctx.stroke();
       } else {
         var cx = -W * 0.25 + u * W * 1.5, bw = W * 0.16, lean = H * 0.175;
         var grad = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
         grad.addColorStop(0, S.accent + "00"); grad.addColorStop(0.5, S.accent); grad.addColorStop(1, S.accent + "00");
-        ctx.globalAlpha = Math.sin(Math.PI * u) * 0.34; ctx.fillStyle = grad;
-        ctx.transform(1, 0, -0.35, 1, lean, 0); ctx.fillRect(cx - bw, 0, bw * 2, H); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = k0 * Math.sin(Math.PI * u) * 0.34; ctx.fillStyle = grad;
+        ctx.save(); ctx.transform(1, 0, -0.35, 1, lean, 0); ctx.fillRect(cx - bw, 0, bw * 2, H); ctx.restore();
         scenes.kickGoal = Math.max(scenes.kickGoal, Math.sin(Math.PI * u) * 0.7);
       }
     }

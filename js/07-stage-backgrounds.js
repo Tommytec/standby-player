@@ -15,6 +15,23 @@
     function sr(i, k) { var v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
     function frac(v) { return v - Math.floor(v); }
     var sceneSprites = {};
+    /* Automatic quality: when the computer cannot keep up, fewer particles and
+       smaller canvases; it climbs back after a long smooth stretch. */
+    var quality = { level: 0, q: 1, ema: 16.7, slow: 0, fast: 0, drops: 0 };
+    function qualitySet(level) {
+      quality.level = level; quality.q = [1, 0.7, 0.45][level];
+      quality.slow = quality.fast = 0; quality.ema = 18;
+      appEl.classList.toggle("stage-lite", level > 0);
+      appEl.classList.toggle("stage-lite2", level === 2);
+    }
+    function qualityStep(ms) {
+      if (ms <= 0 || ms > 250 || document.hidden) return; /* a tab switch says nothing */
+      quality.ema += (ms - quality.ema) * 0.06;
+      quality.slow = quality.ema > 23 ? quality.slow + ms : 0;
+      quality.fast = quality.ema < 18.5 ? quality.fast + ms : 0;
+      if (quality.slow > 900 && quality.level < 2) { quality.drops++; qualitySet(quality.level + 1); }
+      else if (quality.fast > 15000 * (1 + quality.drops) && quality.level > 0) qualitySet(quality.level - 1);
+    }
     function sceneGlow(ctx, x, y, rx, ry, rgb, alpha) {
       var s = sceneSprites[rgb];
       if (!s) {
@@ -41,6 +58,7 @@
     }
     /* cose che salgono o scendono e rientrano senza stacchi (sfumate ai bordi) */
     function sceneDrift(n, t, w, h, speed, up, draw) {
+      n = Math.ceil(n * quality.q);
       for (var i = 0; i < n; i++) {
         var z = 0.4 + sr(i, 1) * 0.6, q = frac(sr(i, 2) + t * speed * z);
         var y = (up ? 1.08 - q * 1.16 : -0.08 + q * 1.16) * h;
@@ -147,16 +165,31 @@
         sceneGlow(c, x, y, h * 0.26, h * 0.26, "255,240,190", 0.85);
       },
       fuoco: function (c, w, h, t) {
-        wash(c, w, h, "190,50,10", 0, 0.3);
-        for (var i = 0; i < 14; i++) {
-          var f = 0.75 + 0.25 * Math.sin(t * (2 + sr(i, 1) * 2) + i * 3), x = (i + 0.5) / 14 * w + Math.sin(t * 1.1 + i) * w * 0.02;
-          sceneGlow(c, x, h * 1.02, w * 0.07, h * (0.2 + 0.18 * sr(i, 2)) * f, i % 2 ? "255,110,20" : "255,170,40", 0.55);
+        wash(c, w, h, "170,35,5", 0, 0.36);
+        c.save(); c.globalCompositeOperation = "lighter";
+        var breathe = 0.85 + 0.15 * Math.sin(t * 2.3) * Math.sin(t * 1.3);
+        sceneGlow(c, w / 2, h * 1.06, w * 0.7, h * 0.34 * breathe, "255,80,10", 0.5);
+        /* lingue di fuoco: tre piani di profondità, si assottigliano salendo */
+        var n = Math.round(24 * (0.55 + 0.45 * quality.q));
+        for (var i = 0; i < n; i++) {
+          var z = 0.45 + (i % 3) * 0.275, x = frac(i * 0.618) * w;
+          for (var k = 0; k < 4; k++) {
+            var u = frac(t * (0.45 + 0.35 * sr(i, 1)) + sr(i, 2) + k / 4), r = w * 0.038 * z * (1 - u * 0.75);
+            var sway = Math.sin(t * 2.1 + i + u * 5) * w * 0.022 * u;
+            sceneGlow(c, x + sway, h * (1.03 - u * 0.46 * z), r, r * 2.6, u < 0.3 ? "255,190,70" : u < 0.65 ? "255,105,20" : "200,35,10", Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.1)) * 0.42 * z);
+          }
         }
-        sceneDrift(80, t, w, h, 0.17, true, function (i, x, y, z, fade) {
-          var warm = y / h;
-          c.fillStyle = "rgba(255," + Math.round(90 + 130 * warm) + ",40," + (fade * z * 0.75 * (0.25 + 0.75 * warm)) + ")";
-          c.beginPath(); c.arc(x + Math.sin(t * 2 + i) * 9, y, z * 3, 0, 6.283); c.fill();
-        });
+        /* braci con scia */
+        c.lineCap = "round";
+        var m = Math.round(70 * quality.q);
+        for (var j = 0; j < m; j++) {
+          var d = 0.35 + sr(j, 3) * 0.65, v = frac(t * (0.09 + 0.16 * d) + sr(j, 4));
+          var ex = sr(j, 5) * w + Math.sin(t * 1.4 + j + v * 7) * w * 0.02, ey = h * (1.02 - v * 0.95);
+          c.strokeStyle = "rgba(255," + Math.round(200 - 130 * v) + ",60," + ((1 - v) * d).toFixed(2) + ")";
+          c.lineWidth = 1 + 3 * d;
+          c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - Math.cos(t * 1.4 + j + v * 7) * 6 * d, ey + 8 + 18 * d); c.stroke();
+        }
+        c.restore();
       },
       cielo: function (c, w, h, t) {
         wash(c, w, h, "80,160,230", 0.24, 0.04);
@@ -480,8 +513,10 @@
     function sceneDraw(dt, playing) {
       var canvas = $("stageScene");
       if (!canvas) return;
-      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
-      var c = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
+      var w = canvas.clientWidth, h = canvas.clientHeight, res = Math.min(1, [1366, 1100, 860][quality.level] / (w || 1));
+      if (canvas.width !== Math.round(w * res) || canvas.height !== Math.round(h * res)) { canvas.width = Math.round(w * res); canvas.height = Math.round(h * res); }
+      var c = canvas.getContext("2d");
+      c.setTransform(res, 0, 0, res, 0, 0);
       c.clearRect(0, 0, w, h);
       if (reducedMotionQuery.matches || !settings.stageReactive) return;
       /* in pausa rallenta fino a un respiro lento, poi riparte piano */
@@ -547,6 +582,18 @@
         return plain;
       }
     }
+    /* The word worth highlighting: one that carries the meaning (it calls up
+       an image), otherwise the longest one that is not just grammar. */
+    var STOP_WORDS = /^(il|lo|la|le|gli|un|uno|una|di|del|dello|della|dei|degli|delle|da|dal|dalla|nel|nella|nei|nelle|negli|sul|sulla|con|per|tra|fra|che|chi|non|come|quando|mentre|perche|anche|ancora|sempre|questo|questa|quello|quella|sono|sei|siamo|hai|hanno|the|and|but|with|from|into|onto|that|this|these|those|your|their|there|then|than|what|when|where|while|because|through|just|have|has|was|were|will|would|could|should|about|over|under|for|you|are|our|her|his|its|los|las|una|unos|pero|porque|cuando|donde|como|para|esta|este)$/;
+    function keyWordIndex(words, mind) {
+      var best = 0, top = -1;
+      words.forEach(function (w, i) {
+        var bare = mindNorm(w).split(" ").pop();
+        var score = (STOP_WORDS.test(bare) ? 0 : 100) + (mind && mind.emo[i] ? 40 + mind.emo[i].w : 0) + bare.length;
+        if (score > top) { top = score; best = i; }
+      });
+      return best;
+    }
     function stageShowInner(text, spanMs, intro) {
       var holder = $("stageText");
       heroDrop();
@@ -611,7 +658,7 @@
       line.className = "st-line " + (fx.cls || "") + (isChorus ? " st-chorus" : "");
       line.dataset.fx = name;
       var words = text.trim().split(/\s+/);
-      var longest = words.reduce(function (a, b, i) { return b.length > words[a].length ? i : a; }, 0);
+      var longest = keyWordIndex(words, mind);
       if (fx.cls === "st-stack" && words.length > 6) line.className = "st-line";
       var offsets = [], at = 0, themes = [];
       var calmIn = reducedMotionQuery.matches;
@@ -623,7 +670,7 @@
       stage.sinceFocus = (stage.sinceFocus || 0) + 1;
       var focusing = !calmIn && !withArt && words.length > 1 && spanMs >= 2000 && stage.sinceFocus >= 3;
       if (focusing) stage.sinceFocus = 0;
-      if (!focusing && !calmIn && !withArt && words.length > 1 && words[longest].length >= 4 && stage.sinceHero >= stage.heroGap && spanMs >= 2200) {
+      if (!focusing && !calmIn && !withArt && words.length > 1 && words[longest].length >= 4 && !STOP_WORDS.test(mindNorm(words[longest])) && stage.sinceHero >= stage.heroGap && spanMs >= 2200) {
         /* The lyrics only time whole lines: the word's moment is estimated
            from the syllables before it. */
         var weights = words.map(sungWeight);
@@ -725,6 +772,8 @@
         focusStart(wordEls, words, spanMs);
         holdFrom = Math.max(settled, stage.focus.end + 250);
       }
+      /* the light of the mask travels on from letter to letter */
+      if (/st-maschera/.test(line.className)) line.querySelectorAll(".st-ch:not(.st-emo)").forEach(function (ch, i) { ch.style.animationDelay = (i * 0.09 - 3.6).toFixed(2) + "s"; });
       if (!calmIn && spanMs - holdFrom > 1600) stageHolds(line, holdFrom, spanMs, !!fx.loop);
       stageAlive(line, wordEls);
       stage.fx = (stage.fx + 1) % STAGE_BG.length;
@@ -819,6 +868,8 @@
       var t = Math.max(0, progressMs - stage.startMs), playing = effectivePlaying();
       if (!playing) t = Math.max(t, stage.settled || 0);
       stage.anims.forEach(function (a) {
+        if (a._end == null) a._end = a.effect.getComputedTiming().endTime;
+        if (playing && a.playState === "finished" && t >= a._end) return;
         var off = t - (a.currentTime || 0);
         if (Math.abs(off) > 1500 || !playing) a.currentTime = t;
         else if (a.playState === "running") {
@@ -861,7 +912,8 @@
       var kind = kindOverride || STAGE_BG[stage.fx], canvas = $("stageFx");
       var w = canvas.clientWidth, h = canvas.clientHeight;
       var count = { polvere: 70, stelle: 110, bolle: 28, scintille: 90, anelli: 5, onde: 4, meteore: 14, coriandoli: 70, bokeh: 16, tunnel: 7, aurora: 4, costellazioni: 45, raggi: 9, griglia: 1, spirale: 90, solidi: 9, neve: 110, vortice: 120, equalizzatore: 40, laser: 7, bagliori: 24, scie: 45, cerchi: 14, pioggialuce: 90, lucciolebg: 55, ondeconcentriche: 6, campo: 130, fiamme: 60, foglie: 42, fulmini: 5, cuori: 26, mareggiata: 5, tramonto: 4, nebulosa: 7, magnetico: 26, radio: 5, prisma: 18 }[kind];
-      count = Math.round(count * (scale || 1) * (0.35 + settings.stageIntensity * 1.15) * (0.45 + (stage.arc == null ? 0.55 : stage.arc)) * (settings.stageStyle === "calma" ? 0.55 : settings.stageStyle === "concerto" ? 1.35 : 1));
+      count = Math.round(count * (scale || 1) * (0.35 + settings.stageIntensity * 1.15) * (0.45 + (stage.arc == null ? 0.55 : stage.arc)) * (settings.stageStyle === "calma" ? 0.55 : settings.stageStyle === "concerto" ? 1.35 : 1) * quality.q);
+      count = Math.min(count, Math.round(90 * quality.q)); /* tetto per singola ondata */
       for (var i = 0; i < count; i++) {
         var a = rnd(0, 6.283), p = { kind: kind, age: 0, life: rnd(2.5, 5), x: rnd(0, w), y: rnd(0, h), vx: rnd(-14, 14), vy: rnd(-26, -6), r: rnd(1, 3.5) };
         if (kind === "stelle") { var v = rnd(30, 140); p.x = w / 2 + Math.cos(a) * 60; p.y = h / 2 + Math.sin(a) * 60; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; }
@@ -910,6 +962,10 @@
         if (old.age > 0 && left > 0.5) { var k = old.age / old.life; k = Math.max(k, 1 - k); old.life = 0.5 / (1 - k + 0.001); old.age = old.life * k; }
       }
     }
+    function nebulaRgb(h) {
+      function f(n) { var k = (n + h / 30) % 12; return Math.round(255 * (0.65 - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }
+      return f(0) + "," + f(8) + "," + f(4);
+    }
     var glow = { color: "", canvas: null };
     function glowSprite() {
       if (glow.color === S.accent && glow.canvas) return glow.canvas;
@@ -929,8 +985,13 @@
       var canvas = $("stageFx"), ctx = canvas.getContext("2d");
       var dt = stage.lastTs ? Math.min((now - stage.lastTs) / 1000, 0.05) : 0.016;
       stage.lastTs = now;
-      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (stage.prevTs) qualityStep(now - stage.prevTs);
+      stage.prevTs = now;
+      /* drawn in screen units, on a bitmap no larger than the computer can fill */
+      var W = canvas.clientWidth, H = canvas.clientHeight, res = Math.min(1, [1600, 1280, 960][quality.level] / (W || 1));
+      if (canvas.width !== Math.round(W * res) || canvas.height !== Math.round(H * res)) { canvas.width = Math.round(W * res); canvas.height = Math.round(H * res); }
+      ctx.setTransform(res, 0, 0, res, 0, 0);
+      ctx.clearRect(0, 0, W, H);
       camStep(dt, effectivePlaying());
       sceneDraw(dt, effectivePlaying());
       if (settings.stageBeat && stage.bpm && effectivePlaying() && !reducedMotionQuery.matches) {
@@ -938,7 +999,7 @@
         if (beatNo !== stage.beatNo) {
           stage.beatNo = beatNo;
           var strong = beatNo % 4 === 0;
-          stage.parts.push({ kind: "urto", age: 0, life: strong ? 1.15 : 0.8, x: canvas.width / 2, y: canvas.height / 2, vx: 0, vy: 0, r: canvas.height * (strong ? 0.1 : 0.06) });
+          stage.parts.push({ kind: "urto", age: 0, life: strong ? 1.15 : 0.8, x: W / 2, y: H / 2, vx: 0, vy: 0, r: H * (strong ? 0.1 : 0.06) });
           if (stage.el && strong) stage.el.animate([{ scale: "1" }, { scale: (1 + 0.018 * settings.stageIntensity).toFixed(4) }, { scale: "1" }], { duration: Math.min(beatMs, 620), easing: "ease-out", composite: "add" });
         }
       }
@@ -953,9 +1014,11 @@
         stageBurst(null, 0.8);
         var evolved = STAGE_BG[stage.fx];
         if (BG_SECONDARY[evolved]) stageBurst(BG_SECONDARY[evolved], 0.3); }
+      var extra = stage.parts.length - Math.round(300 * quality.q);
+      if (extra > 0) stage.parts = stage.parts.filter(function (p) { return p.kind.indexOf("ponte") === 0 || extra-- <= 0; });
       stage.parts = stage.parts.filter(function (p) {
         p.age += dt;
-        if (p.age >= p.life) return false;
+        if (p.age >= p.life || p.kill && p.age - p.killAge >= p.kill) return false;
         if (p.age < 0) return true; /* tunnel frames wait their turn */
         p.x += p.vx * dt; p.y += p.vy * dt;
         var fade = Math.sin(Math.PI * p.age / p.life);
@@ -963,7 +1026,7 @@
         ctx.fillStyle = ctx.strokeStyle = p.kind === "stelle" ? "#fff" : S.accent;
         ctx.beginPath();
         if (p.kind.indexOf("ponte") === 0) {
-          bridgeDraw(ctx, p, canvas.width, canvas.height);
+          bridgeDraw(ctx, p, W, H);
         } else if (p.kind === "alone") {
           var q = p.age / p.life, rr = p.r * (0.6 + 0.9 * (1 - Math.pow(1 - q, 3)));
           ctx.globalAlpha = Math.pow(Math.sin(Math.PI * Math.sqrt(q)), 2) * (settings.stageWorlds && PLUS_WORLDS[world.name] ? 0.18 : 0.38);
@@ -971,7 +1034,7 @@
         } else if (p.kind === "urto") {
           var u = p.age / p.life, grow = 1 - Math.pow(1 - u, 3);
           ctx.globalAlpha = (1 - u) * 0.42; ctx.lineWidth = 1 + 4 * (1 - u);
-          var rw = p.r + grow * canvas.width * 0.4, rh = p.r * 0.7 + grow * canvas.height * 0.38, rr2 = Math.min(rw, rh) * 0.42;
+          var rw = p.r + grow * W * 0.4, rh = p.r * 0.7 + grow * H * 0.38, rr2 = Math.min(rw, rh) * 0.42;
           if (ctx.roundRect) { ctx.roundRect(p.x - rw, p.y - rh, rw * 2, rh * 2, rr2); } else { ctx.rect(p.x - rw, p.y - rh, rw * 2, rh * 2); }
           ctx.stroke();
         } else if (p.kind === "slancio") {
@@ -988,21 +1051,21 @@
           var va = p.hue + p.age * (90 / (p.r + 40));
           ctx.lineWidth = 1.5; ctx.ellipse(p.x, p.y, p.r, p.r * 0.55, 0, va, va + 0.18); ctx.stroke();
         } else if (p.kind === "equalizzatore") {
-          var bar = canvas.height * 0.16 * (0.25 + Math.abs(Math.sin(p.age * 2.1 + p.hue) * Math.sin(p.age * 0.9 + p.x))), bw = canvas.width / 70;
+          var bar = H * 0.16 * (0.25 + Math.abs(Math.sin(p.age * 2.1 + p.hue) * Math.sin(p.age * 0.9 + p.x))), bw = W / 70;
           ctx.globalAlpha = fade * 0.3; ctx.fillRect(p.x - bw / 2, p.y - bar, bw, bar);
         } else if (p.kind === "laser") {
-          var tip = p.x + Math.sin(p.age * 0.7 + p.hue) * canvas.width * 0.3;
+          var tip = p.x + Math.sin(p.age * 0.7 + p.hue) * W * 0.3;
           ctx.lineWidth = 3; ctx.globalAlpha = fade * 0.3; ctx.moveTo(p.x, p.y); ctx.lineTo(tip, 0); ctx.stroke();
         } else if (p.kind === "raggi") {
-          var a0 = p.r + p.age * 0.18, len = canvas.width;
+          var a0 = p.r + p.age * 0.18, len = W;
           ctx.globalAlpha = fade * 0.09; ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x + Math.cos(a0) * len, p.y + Math.sin(a0) * len);
           ctx.lineTo(p.x + Math.cos(a0 + 0.16) * len, p.y + Math.sin(a0 + 0.16) * len); ctx.fill();
         } else if (p.kind === "griglia") {
-          var floor = canvas.height - p.y;
+          var floor = H - p.y;
           ctx.globalAlpha = fade * 0.35; ctx.lineWidth = 1.5;
-          for (var gx = -9; gx <= 9; gx++) { ctx.moveTo(p.x + gx * 14, p.y); ctx.lineTo(p.x + gx * canvas.width * 0.16, canvas.height); }
-          for (var gy = 0; gy < 9; gy++) { var d0 = ((gy + p.age * 0.8) % 9) / 9, yy = p.y + d0 * d0 * floor; ctx.moveTo(0, yy); ctx.lineTo(canvas.width, yy); }
+          for (var gx = -9; gx <= 9; gx++) { ctx.moveTo(p.x + gx * 14, p.y); ctx.lineTo(p.x + gx * W * 0.16, H); }
+          for (var gy = 0; gy < 9; gy++) { var d0 = ((gy + p.age * 0.8) % 9) / 9, yy = p.y + d0 * d0 * floor; ctx.moveTo(0, yy); ctx.lineTo(W, yy); }
           ctx.stroke();
         } else if (p.kind === "spirale") {
           var ang = p.r * 0.33 + p.age * 0.9, rad = (8 + p.r * 4.5) * (0.6 + p.age * 0.16);
@@ -1029,10 +1092,10 @@
           var size = p.r * 1.5;
           var sprite = emojiSprite(p.icon);
           if (sprite.width && sprite.complete !== false) ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.setTransform(res, 0, 0, res, 0, 0);
         } else if (p.kind === "onde") {
           ctx.lineWidth = 2; ctx.globalAlpha = fade * 0.45;
-          for (var x = 0; x <= canvas.width; x += 16) ctx.lineTo(x, p.y + Math.sin(x / 150 + p.x + p.age * 1.6) * p.r);
+          for (var x = 0; x <= W; x += 16) ctx.lineTo(x, p.y + Math.sin(x / 150 + p.x + p.age * 1.6) * p.r);
           ctx.stroke();
         } else if (p.kind === "meteore") {
           var tail = ctx.createLinearGradient(p.x, p.y, p.x - p.vx * 0.35, p.y - p.vy * 0.35);
@@ -1042,13 +1105,11 @@
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.age * 2 + p.hue);
           ctx.fillStyle = "hsl(" + p.hue + ",85%,65%)"; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.cos(p.age * 4 + p.hue)); ctx.restore();
         } else if (p.kind === "bokeh" || p.kind === "aurora") {
-          var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-          glow.addColorStop(0, S.accent); glow.addColorStop(1, S.accent + "00");
-          ctx.globalAlpha = fade * (p.kind === "bokeh" ? 0.3 : 0.22); ctx.fillStyle = glow;
-          if (p.kind === "aurora") { ctx.translate(p.x, p.y); ctx.scale(0.6, 2.2); ctx.translate(-p.x, -p.y); }
-          ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = fade * (p.kind === "bokeh" ? 0.3 : 0.22);
+          var bx = p.kind === "aurora" ? p.r * 0.6 : p.r, by = p.kind === "aurora" ? p.r * 2.2 : p.r;
+          ctx.drawImage(glowSprite(), p.x - bx, p.y - by, bx * 2, by * 2);
         } else if (p.kind === "tunnel") {
-          var k = p.age / p.life, tw = canvas.width * (0.1 + k * k * 1.2), th = canvas.height * (0.1 + k * k * 1.2);
+          var k = p.age / p.life, tw = W * (0.1 + k * k * 1.2), th = H * (0.1 + k * k * 1.2);
           ctx.lineWidth = 2; ctx.globalAlpha = fade * 0.4; ctx.strokeRect(p.x - tw / 2, p.y - th / 2, tw, th);
         } else if (p.kind === "costellazioni") {
           ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
@@ -1064,11 +1125,10 @@
         } else if (p.kind === "ondeconcentriche") {
           p.r += 190 * dt; ctx.globalAlpha = fade * 0.32; ctx.lineWidth = 2; ctx.ellipse(p.x, p.y, p.r, p.r * 0.58, 0, 0, 6.283); ctx.stroke();
         } else if (p.kind === "fiamme") {
-          var fg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * (1 + p.age * 0.35));
-          fg.addColorStop(0, "rgba(255,190,90,0.85)"); fg.addColorStop(0.55, "rgba(255,106,0,0.4)"); fg.addColorStop(1, "rgba(255,60,0,0)");
-          ctx.globalAlpha = fade * 0.75; ctx.fillStyle = fg;
-          ctx.translate(p.x + Math.sin(p.age * 5 + p.r) * 14, p.y); ctx.scale(0.62, 1.5); ctx.translate(-p.x, -p.y);
-          ctx.arc(p.x, p.y, p.r * (1 + p.age * 0.35), 0, 6.283); ctx.fill(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          var fr = p.r * (1 + p.age * 0.35);
+          ctx.globalAlpha = 1;
+          sceneGlow(ctx, p.x + Math.sin(p.age * 5 + p.r) * 14, p.y, fr * 0.7, fr * 1.6, "255,130,30", fade * 0.7);
+          sceneGlow(ctx, p.x + Math.sin(p.age * 5 + p.r) * 14, p.y, fr * 0.3, fr * 0.7, "255,200,100", fade * 0.6);
         } else if (p.kind === "foglie") {
           ctx.save(); ctx.translate(p.x + Math.sin(p.age * 1.6 + p.hue) * 34, p.y); ctx.rotate(p.age * 1.8 + p.hue);
           ctx.globalAlpha = fade * 0.75; ctx.fillStyle = S.accent;
@@ -1076,7 +1136,7 @@
         } else if (p.kind === "fulmini") {
           ctx.globalAlpha = Math.max(0, 1 - p.age / p.life) * 0.85; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5;
           var fx0 = p.x, fy0 = 0; ctx.moveTo(fx0, fy0);
-          for (var seg = 1; seg <= 6; seg++) { fx0 += Math.sin(p.hue + seg * 2.7) * 46; fy0 = canvas.height * 0.62 * seg / 6; ctx.lineTo(fx0, fy0); }
+          for (var seg = 1; seg <= 6; seg++) { fx0 += Math.sin(p.hue + seg * 2.7) * 46; fy0 = H * 0.62 * seg / 6; ctx.lineTo(fx0, fy0); }
           ctx.stroke();
         } else if (p.kind === "cuori") {
           var hs = p.r * (1 + 0.12 * Math.sin(p.age * 4));
@@ -1086,18 +1146,16 @@
           ctx.bezierCurveTo(hs * 0.72, -hs * 0.95, hs * 1.25, hs * 0.1, 0, hs * 0.85); ctx.fill(); ctx.restore();
         } else if (p.kind === "mareggiata") {
           ctx.lineWidth = 3; ctx.globalAlpha = fade * 0.5;
-          for (var mx = 0; mx <= canvas.width; mx += 14) ctx.lineTo(mx, p.y + Math.sin(mx / 120 + p.hue + p.age * 2.2) * p.r + Math.sin(mx / 47 - p.age * 3.1) * p.r * 0.35);
+          for (var mx = 0; mx <= W; mx += 14) ctx.lineTo(mx, p.y + Math.sin(mx / 120 + p.hue + p.age * 2.2) * p.r + Math.sin(mx / 47 - p.age * 3.1) * p.r * 0.35);
           ctx.stroke();
         } else if (p.kind === "tramonto") {
-          var tg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-          tg.addColorStop(0, "rgba(255,170,90,0.8)"); tg.addColorStop(0.6, "rgba(255,110,80,0.32)"); tg.addColorStop(1, "rgba(255,110,80,0)");
-          ctx.globalAlpha = fade * 0.6; ctx.fillStyle = tg; ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+          ctx.globalAlpha = 1;
+          sceneGlow(ctx, p.x, p.y, p.r, p.r, "255,140,85", fade * 0.45);
         } else if (p.kind === "nebulosa") {
-          var ng = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-          ng.addColorStop(0, "hsla(" + p.hue + ",85%,65%,0.5)"); ng.addColorStop(1, "hsla(" + p.hue + ",85%,65%,0)");
-          ctx.globalAlpha = fade * 0.5; ctx.fillStyle = ng;
-          ctx.translate(p.x, p.y); ctx.rotate(p.age * 0.05 + p.hue); ctx.scale(1.5, 0.72); ctx.translate(-p.x, -p.y);
-          ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          var nh = Math.round(p.hue / 30) * 30;
+          if (!p.rgb) p.rgb = nebulaRgb(nh);
+          sceneGlow(ctx, p.x, p.y, p.r * 1.5, p.r * 0.72, p.rgb, fade * 0.25);
         } else if (p.kind === "magnetico") {
           ctx.globalAlpha = fade * 0.4; ctx.lineWidth = 1.6;
           for (var ma = 0; ma <= 40; ma++) { var mt = ma / 40 * 6.283, mr = p.r * (0.72 + 0.28 * Math.sin(mt * 2 + p.age * 0.7));

@@ -542,7 +542,7 @@
         showSetupError("Prima apri la pagina da http://127.0.0.1 (server locale) o da HTTPS: da questo indirizzo Spotify rifiuta l'accesso.");
         return;
       }
-      clientId = value;
+      clientId = value.trim(); /* pasted IDs often carry a stray space */
       lsSet(LS.clientId, clientId);
       showSetupError(null);
       if (tokens && tokens.refreshToken) {

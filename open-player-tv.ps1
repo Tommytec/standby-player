@@ -56,7 +56,7 @@ function Start-Player([string]$mode) {
         "--window-position=$($tv.Bounds.X),$($tv.Bounds.Y)",
         "--window-size=$($tv.Bounds.Width),$($tv.Bounds.Height)",
         "--start-fullscreen",
-        "--user-data-dir=$folder\chrome-standby"
+        "--user-data-dir=`"$folder\chrome-standby`""
       )
     }
     "window" {
@@ -64,7 +64,7 @@ function Start-Player([string]$mode) {
       Start-Process $chromeExe -ArgumentList @(
         "--app=$pageUrl",
         "--window-size=1280,800",
-        "--user-data-dir=$folder\chrome-standby"
+        "--user-data-dir=`"$folder\chrome-standby`""
       )
     }
     "chrome" {

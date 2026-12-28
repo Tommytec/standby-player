@@ -67,11 +67,15 @@
       });
     }
     function tokenRequest(body) {
+      var ctl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : 0;
       return fetch("https://accounts.spotify.com/api/token", {
+        signal: ctl ? ctl.signal : undefined,
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams(body).toString()
       }).then(function (res) {
+        clearTimeout(timer);
         return res.json().catch(function () { return {}; }).then(function (data) {
           if (!res.ok) {
             var err = new Error(data.error_description || data.error || ("HTTP " + res.status));

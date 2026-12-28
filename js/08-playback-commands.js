@@ -174,9 +174,9 @@
         var applied = applySnapshot(state, seq);
         pollCount++;
         if (state.trackUri) {
-          if (applied && (pollCount % 2 === 1 || manual)) fetchQueue();
-          if (settings.layout === "devices" && (pollCount % 2 === 0 || manual)) fetchDevices();
-        } else {
+          if (applied && (pollCount % 8 === 1 || manual)) fetchQueue(); /* queue rarely: quota-safe */
+          if (settings.layout === "devices" && (pollCount % 6 === 0 || manual)) fetchDevices();
+        } else if (pollCount % 4 === 1 || manual) {
           fetchDevices();
         }
         hideLoading();
@@ -216,7 +216,13 @@
       clearTimeout(S.pollTimer);
       var tick = function () {
         if (!S.started) return;
-        var delay = S.awaiting ? 850 : 4000;
+        /* Quota-safe polling: Spotify's development-mode quota is shared
+           per account and unpublished, and a 429 can lock the player out
+           for hours. Five seconds while playing is the pace the Spotify
+           API community recommends; position and lyrics are computed
+           locally between polls, track end and commands poll at once,
+           and Retry-After is always respected. Paused: half a minute. */
+        var delay = S.awaiting ? 850 : (S.playback && S.playback.isPlaying ? 5000 : 30000);
         if (Date.now() < S.rateLimitedUntil) delay = Math.max(delay, S.rateLimitedUntil - Date.now());
         S.pollTimer = setTimeout(function () {
           if (document.hidden) { tick(); return; }
@@ -511,12 +517,15 @@
       var duration = S.playback.durationMs || 0;
       var shown = S.scrubMs != null ? S.scrubMs : progressMs;
       var seek = $("seekBar");
-      if (document.activeElement !== seek || S.scrubMs == null) {
+      var seen = settings.layout !== "stage";
+      if (seen && (document.activeElement !== seek || S.scrubMs == null)) {
         seek.max = Math.max(duration, 1);
         seek.value = Math.round(shown);
       }
-      paintRange(seek, duration > 0 ? shown / duration : 0);
-      seek.style.boxShadow = "0 2px 18px -4px color-mix(in srgb, var(--accent) 50%, transparent)";
+      if (seen) {
+        paintRange(seek, duration > 0 ? shown / duration : 0);
+        if (!seek.style.boxShadow) seek.style.boxShadow = "0 2px 18px -4px color-mix(in srgb, var(--accent) 50%, transparent)";
+      }
       var second = Math.floor(shown / 1000);
       if (second !== lastShownSecond) {
         lastShownSecond = second;

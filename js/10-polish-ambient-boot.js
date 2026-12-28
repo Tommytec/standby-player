@@ -436,6 +436,7 @@
     }
     document.addEventListener("visibilitychange", updateAmbientMotion);
 
+
     /* ---------------- boot ---------------- */
     function boot() {
       renderLayout();

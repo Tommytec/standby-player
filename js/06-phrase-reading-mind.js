@@ -108,10 +108,30 @@
       ["fino alle stelle|to the stars|to the moon( and back)?", "spazio", 5, "🚀"],
       ["mi (chiami|scrivi)|call me|text me", "messaggi", 4, "📱"],
       ["(che |mi )?parl\\w+ (d|di) amore|talk\\w* (of|about) love|love songs?", "amore", 6, "💞"],
-      ["occhi (di|del|color) mare", "mare", 4, "👀"]
+      ["occhi (di|del|color) mare", "mare", 4, "👀"],
+      ["colpo di fulmine|love at first sight", "amore", 8, "💘"],
+      ["(mi|ci) (fai|fa) (morire|impazzire)|you drive me (crazy|wild|mad)", "passione", 6, "🫠"],
+      ["(perdo|perso|perdere|persa) la testa|lose my mind|losing my mind|crazy (in love|about you|for you)", "passione", 6, "😵‍💫"],
+      ["(falling|fall|fell) for (you|u|her|him)", "amore", 6, "😍"],
+      ["(feel|feeling|felt) (so )?blue", "cuorerotto", 5, "😔"],
+      ["out of the blue|once in a blue moon|piece of cake|break a leg|raining cats and dogs|by the way", "", 3, ""],
+      ["(siamo|siete|restiamo|rimaste|lasciate|noi due|tutte) sole", "vuoto", 5, "🚶‍♀️"],
+      ["piano piano|pian piano|a poco a poco|little by little", "pace", 4, "🐢"],
+      ["(sei|per me sei) (il|un) mio sole|you are my sunshine|my sunshine", "amore", 7, "🥰"],
+      ["non vedo l ora|cant wait|can not wait", "gioia", 5, "🤩"],
+      ["in (un )?attimo|in the blink of an eye", "tempo", 4, "⚡"],
+      ["(cuore|testa) (in|sulle) (gola|spalle)|in bocca al lupo|in gamba", "", 3, ""]
     ];
     /* oggetti e animali: solo l'emoji, non cambiano la scena */
     var MIND_THINGS = "cane|dog|🐶 gatto|cat|🐱 lupo|wolf|🐺 farfall\\w|butterfl\\w*|🦋 leone|lion|🦁 tigre|tiger|🐯 cavallo|horse|🐴 uccell\\w|bird[s]?|🐦 pesc[ei]|fish|🐟 serpente|snake|🐍 occh(i|io)|eyes?|👀 man[oi]|hand[s]?|🤝 door|🚪 chiav[ei]|key[s]?|🔑 re|regina|king|queen|👑 caffe|coffee|☕ vino|wine|🍷 birra|beer|🍺 pizza|🍕 libr[oi]|book[s]?|📖 specchio|mirror|🪞 regalo|gift|🎁 pistol\\w|gun[s]?|💥 letto|bed|🛏️ scarpe|shoes|👟 vestito|dress|👗 bambin[oaie]|child|kids?|🧒 mamma|mama|mom|👩 papa|dad|👨".split(" ");
+    /* False friends: the same letters mean something else in another
+       language. "sole" in an English line is "only", not the sun; "fame" in
+       an Italian one is hunger, not glory. */
+    var MIND_NOT = {
+      en: wordSet("sole male mare case camera pace ali re cane sale porta rose2 fine via mani ore due dire sera"),
+      it: wordSet("fame far die pale son mine ora2 ride2"),
+      es: wordSet("sole male case pace fame far son die")
+    };
     var MIND_RX = null;
     function mindCompile() {
       MIND_RX = [];
@@ -133,8 +153,9 @@
       return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’`´](?=(t|s|re|ll|ve|m|d)\b)/g, "")
         .replace(/[^a-z]+/g, " ").trim();
     }
-    function mindParse(text) {
+    function mindParse(text, songLang) {
       if (!MIND_RX) mindCompile();
+      var lang = stageLineLanguage(text) || songLang || null, not = MIND_NOT[lang] || {};
       var tokens = [], emo = {}, score = {}, hits = [], str = "";
       text.trim().split(/\s+/).forEach(function (word, wi) {
         var endsClause = /[,.;:!?]$/.test(word);
@@ -160,7 +181,9 @@
         }
       });
       tokens.forEach(function (tok, i) {
-        if (tok.used) return;
+        if (tok.used || not[tok.t]) return;
+        /* "ho letto" is reading, not a bed */
+        if (lang === "it" && tok.t === "letto" && i && /^(ho|hai|ha|abbiamo|avete|hanno|avevo|avevi)$/.test(tokens[i - 1].t)) return;
         var hit = null;
         for (var r = 0; r < MIND_RX.length && !hit; r++) if (MIND_RX[r].rx.test(tok.t)) hit = MIND_RX[r];
         if (!hit) return;
@@ -177,22 +200,37 @@
       return { emo: emo, score: score, scene: order[0] || null, best: order[0] ? score[order[0]] : 0 };
     }
     var mindSong = { lines: null, parsed: [], top: null };
+    /* paint the song's emoji ahead of time, one per idle moment, so a new
+       line never waits for them */
+    function mindPrewarm(parsed) {
+      var icons = [];
+      parsed.forEach(function (p) {
+        if (p) Object.keys(p.emo).forEach(function (k) { if (icons.indexOf(p.emo[k].icon) < 0) icons.push(p.emo[k].icon); });
+      });
+      (function next() {
+        if (!icons.length) return;
+        emojiSprite(icons.pop());
+        setTimeout(next, 120);
+      })();
+    }
     function mindPrepare() {
       var lines = (S.lyrics && S.lyrics.lines) || [];
       if (mindSong.lines === lines) return mindSong;
       var total = {};
+      var lang = stageLineLanguage(lines.map(function (l) { return l.text || ""; }).join(" "));
       var parsed = lines.map(function (l) {
-        var p = l.text ? mindParse(l.text) : null;
+        var p = l.text ? mindParse(l.text, lang) : null;
         if (p) Object.keys(p.score).forEach(function (k) { total[k] = (total[k] || 0) + p.score[k]; });
         return p;
       });
       var top = Object.keys(total).sort(function (a, b) { return total[b] - total[a]; })[0] || null;
-      mindSong = { lines: lines, parsed: parsed, top: top && total[top] >= 4 ? top : null, last: null, lastAt: -9, shown: 0 };
+      mindPrewarm(parsed);
+      mindSong = { lines: lines, lang: lang, parsed: parsed, top: top && total[top] >= 4 ? top : null, last: null, lastAt: -9, shown: 0 };
       return mindSong;
     }
     /* La frase più il suo contesto: righe vicine e tema del brano. */
     function mindRead(text, index) {
-      var song = mindPrepare(), here = mindParse(text);
+      var song = mindPrepare(), here = mindParse(text, song.lang);
       var total = {};
       Object.keys(here.score).forEach(function (k) {
         total[k] = here.score[k];

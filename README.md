@@ -1,77 +1,38 @@
-# StandBy Player TV
+# StandBy Player TV — organized structure
 
-A fullscreen now-playing display for a TV used as an extra monitor, in the
-spirit of Apple StandBy. Music keeps playing on your Spotify Connect devices
-(Sonos and friends): this page shows and controls playback, it does not stream
-audio itself.
+Same player, same features: the single file was split into ordered files.
+Loading order is identical to the original (classic global scripts, no
+modules), the page is still `player_web_tv.html` and the Spotify Redirect URI
+is still `http://127.0.0.1:8000/player_web_tv.html`.
 
-![StandBy Player TV](docs/screenshot.png)
+## Opening it
 
-## Features
+Double-click `open-player-tv.bat`. It opens straight away in your saved mode,
+no questions, and its window stays open: press 1 TV fullscreen, 2 normal
+window or 3 your usual Chrome profile at any time to switch with one key
+press (no Enter), Q closes the launcher window and the player keeps running.
+The choice is remembered in `player-mode.txt`.
 
-- Apple-style player with animated cover, backdrop colours from the artwork
-  and smooth track transitions
-- Synced lyrics with karaoke highlighting, from [LRCLIB](https://lrclib.net)
-- **Stage**: fullscreen kinetic lyrics. Every line is staged with its own
-  text effect, animated background and emoji chosen by reading the phrase:
-  themes, negation, homonyms, chorus mood and the emotional arc of the song
-- Ambient motion modes, clock view, devices page, keyboard/TV navigation
-- Manual sync calibration for speakers that play with a delay
-- Windows launcher with three modes, remembered between runs:
-  TV fullscreen, normal window, or your usual Chrome profile
-
-## Requirements
-
-- Windows, Google Chrome and Python 3 (for the tiny local server)
-- A Spotify Premium account
-- Your own Spotify Developer app (free, Development Mode is enough)
-
-## Setup
-
-1. Create an app in the
-   [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. In the app settings, add this Redirect URI exactly:
-
-   `http://127.0.0.1:8000/player_web_tv.html`
-
-3. In **Settings -> Users Management**, add the email of your Spotify account.
-4. Download this repository and double-click `open-player-tv.bat`.
-   It opens straight away in your saved mode; its window stays open so you
-   can switch mode with one key press: `1` TV fullscreen, `2` normal window,
-   `3` your usual Chrome profile, `Q` close the launcher window.
-5. On first run, paste your Spotify **Client ID** in the player and sign in.
-   The Client ID and tokens stay in your browser only (OAuth PKCE, no client
-   secret anywhere).
-
-## Notes and limits
-
-- Playback commands can be refused by some Spotify Connect devices
-  (for example Sonos groups answer `403 restricted device`). Showing what is
-  playing always works; control from the Spotify app in that case.
-- Lyrics come from LRCLIB: if a song is missing there, the player adapts and
-  shows the full player without text.
-- Each user needs their own Spotify Developer app: this is a personal player
-  to install, not a public hosted service.
-
-## Project structure
+## Structure
 
 - `player_web_tv.html` — page structure, links CSS and JS
-- `css/` — base layout, design materials, Stage styles
-- `js/` — settings/state, Spotify, lyrics/cover, rendering, Stage effects,
-  phrase reading, Stage backgrounds, playback/commands, navigation/UI,
-  polish/ambient/boot (classic scripts, loaded in order)
-- `open-player-tv.bat` / `open-player-tv.ps1` — Windows launcher
+- `css/01-base-layout.css` — base, layout, cover, controls, lyrics
+- `css/02-design-materials.css` — materials, glass, sliders, transitions
+- `css/03-stage.css` — Stage kinetic lyrics and text effects
+- `js/01-settings-state.js` — saved settings and app state
+- `js/02-spotify.js` — OAuth PKCE login, Spotify API, playback clock
+- `js/03-lyrics-cover.js` — LRCLIB lyrics, cover, backdrop, accent
+- `js/04-render-devices-lyrics.js` — rendering, devices page, lyrics
+- `js/05-stage.js` — Stage effects, emoji, dictionary
+- `js/06-phrase-reading-mind.js` — phrase reading (MIND)
+- `js/07-stage-backgrounds.js` — animated Stage backgrounds
+- `js/08-playback-commands.js` — snapshots, commands, frame loop
+- `js/09-chrome-navigation-ui.js` — fullscreen, navigation, interface
+- `js/10-polish-ambient-boot.js` — polish, ambient motion, boot
+- `open-player-tv.bat` / `open-player-tv.ps1` — launcher
 
-## Credits
+## On the PC
 
-- [Spotify Web API](https://developer.spotify.com/documentation/web-api)
-- [LRCLIB](https://lrclib.net) for synced lyrics
-- [Twemoji](https://github.com/jdecked/twemoji) (CC-BY 4.0) as emoji fallback
-- Nunito and Roboto Flex from Google Fonts
-
-This project is not affiliated with Spotify. Spotify is a trademark of
-Spotify AB. Lyrics belong to their respective authors.
-
-## License
-
-[MIT](LICENSE)
+Put the whole folder (HTML, `css/`, `js/`, launcher) in the player folder,
+close the open player and run the `.bat`. When a CSS or JS file changes, bump
+the `?v=` number in `player_web_tv.html` so Chrome rereads the new files.

@@ -143,9 +143,9 @@
       #app.layout-stage #playBtn { width: 60px; height: 60px; }
       .st-eco .st-ch { text-shadow: 0.05em 0.05em 0 color-mix(in srgb, var(--accent) 75%, transparent), 0.1em 0.1em 0 color-mix(in srgb, var(--accent) 40%, transparent), 0.15em 0.15em 0 color-mix(in srgb, var(--accent) 18%, transparent); }
       .st-sfumato .st-ch { color: transparent; text-shadow: none; background: linear-gradient(180deg, #fff 30%, var(--accent) 90%); -webkit-background-clip: text; background-clip: text; }
-      .st-targhe { gap: 0.14em 0.16em; }
-      .st-targhe .st-word { background: #fff; color: #000; padding: 0 0.14em; border-radius: 0.12em; }
-      .st-targhe .st-word.st-hot { background: var(--accent); color: #000; }
+      .st-targhe { gap: 0.2em 0.22em; }
+      .st-targhe .st-word { background: linear-gradient(180deg, #fff 55%, color-mix(in srgb, var(--accent) 14%, #e9e9ef)); color: #000; padding: 0 0.16em; border-radius: 0.2em; box-shadow: 0 0.1em 0.34em rgba(0,0,0,0.38), inset 0 0.02em 0 #fff; }
+      .st-targhe .st-word.st-hot { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); color: #000; }
       .st-targhe .st-ch { text-shadow: none; }
       .st-corsivo { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; letter-spacing: -0.01em; }
       #stageText::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(closest-side, rgba(0,0,0,0.42), rgba(0,0,0,0.22) 55%, transparent); }
@@ -200,3 +200,7 @@
       .st-velo .st-ch { color:transparent; background:linear-gradient(180deg,#fff 55%,color-mix(in srgb,var(--accent) 65%,transparent) 105%); -webkit-background-clip:text; background-clip:text; }
       .st-triste .st-ch { filter:saturate(0.45) brightness(0.92); }
       @media (prefers-reduced-motion: reduce) { .st-maschera .st-ch { animation:none; } }
+/* slow computer: full screen layers that cost much and show little */
+#app.stage-lite.layout-stage #backdrop::after, #app.stage-lite.layout-stage .bg-vignette { display: none; }
+#app.stage-lite.layout-stage .bg-layer { animation-play-state: paused; }
+#app.stage-lite2 .st-copertina .st-ch { background-attachment: scroll; }
