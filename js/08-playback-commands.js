@@ -46,8 +46,21 @@
       }
       if (state.timestamp && S.lastTimestamp && state.timestamp < S.lastTimestamp - 1000 &&
           state.trackUri !== currentUri && currentUri) {
-        return false; /* stale sample naming another track */
+        /* Eventual consistency can repeat one older-looking sample.
+           Drop the first repeats so the previous track never flashes,
+           but do not freeze forever if Spotify keeps confirming it. */
+        if (S.staleCandidateUri === state.trackUri) S.staleCandidateCount++;
+        else {
+          S.staleCandidateUri = state.trackUri;
+          S.staleCandidateCount = 1;
+          S.staleCandidateAt = Date.now();
+        }
+        if (S.staleCandidateCount < 3 && Date.now() - S.staleCandidateAt < 15000)
+          return false;
       }
+      S.staleCandidateUri = null;
+      S.staleCandidateCount = 0;
+      S.staleCandidateAt = 0;
       if (seq) S.appliedSeq = seq;
       if (state.timestamp) S.lastTimestamp = Math.max(S.lastTimestamp, state.timestamp);
       S.errorStreak = 0;
@@ -84,6 +97,8 @@
       renderTrack();
 
       if (trackChanged && state.trackUri) {
+        if (S.queue.length && S.queue[0].uri === state.trackUri) S.queue.shift();
+        if (S.queue.length) { preloadImage(S.queue[0].coverUrl); fetchLyricsFor(S.queue[0]); renderUpcoming(); }
         resolveContextName(state);
         loadLyricsForCurrent(state);
         if (!firstTrack) runTrackTransition(S.pendingDir);
@@ -100,7 +115,9 @@
     }
 
     function fetchQueue() {
-      return api("/me/player/queue").then(function (data) {
+      if (S.queueInFlight) return S.queueInFlight;
+      if (Date.now() < S.rateLimitedUntil) return Promise.resolve(S.queue);
+      S.queueInFlight = api("/me/player/queue").then(function (data) {
         var queue = (data && data.queue) || [];
         S.queue = queue.slice(0, 5).map(function (item) {
           var images = (item.album && item.album.images) || item.images || [];
@@ -123,13 +140,17 @@
         /* Preload the next covers and prefetch the next lyrics, so the
            confirmed change crossfades with no network wait and the text
            is already there when the animation runs. */
-        S.queue.forEach(function (item) { preloadImage(item.coverUrl); });
+        for (var qi = 0; qi < S.queue.length; qi++) preloadImage(S.queue[qi].coverUrl);
         if (S.queue.length) fetchLyricsFor(S.queue[0]);
-      }).catch(function () { /* queue is decoration; keep the last one */ });
+      }).catch(function () { /* queue is decoration; keep the last one */ })
+        .then(function () { S.queueInFlight = null; return S.queue; });
+      return S.queueInFlight;
     }
-    function fetchDevices() {
-      return api("/me/player/devices").then(function (data) {
-        S.devices = ((data && data.devices) || []).filter(function (d) {
+    function fetchDevices(force) {
+      if (S.devicesInFlight) return S.devicesInFlight;
+      if (Date.now() < S.rateLimitedUntil) return Promise.resolve(S.devices);
+      S.devicesInFlight = api("/me/player/devices").then(function (data) {
+        var fresh = ((data && data.devices) || []).filter(function (d) {
           return d.name && !/^[0-9a-f]{32,}$/i.test(d.name);
         }).map(function (d) {
           return {
@@ -139,6 +160,13 @@
             volumePercent: d.volume_percent != null ? d.volume_percent : null
           };
         });
+        /* A transient empty answer never blanks a recent known list;
+           a manual refresh (force) accepts the empty truth. */
+        if (fresh.length || force || !S.devices.length || Date.now() - S.devicesAt > 900000) {
+          S.devices = fresh;
+          S.devicesAt = Date.now();
+          lsSet("standby.devicesCache", JSON.stringify({ at: S.devicesAt, devices: S.devices }));
+        }
         S.devicesError = null;
         S.devicesErrorDetail = null;
         renderDevices();
@@ -151,13 +179,30 @@
           (err && err.message ? " · «" + err.message + "»" : "");
         renderDevices();
         return S.devices;
+      }).then(function (devices) {
+        S.devicesInFlight = null;
+        return devices;
       });
+      return S.devicesInFlight;
+    }
+
+    function clearDeviceDiscovery() {
+      S.devices = [];
+      S.devicesAt = 0;
+      S.deviceResults = {};
+      S.devicesSignature = "";
+      S.devicesError = null;
+      S.devicesErrorDetail = null;
+      if (typeof seenDeviceIds !== "undefined") seenDeviceIds.clear();
+      lsDel("standby.devicesCache");
+      renderDevices(true);
     }
 
     var pollCount = 0;
     function pollNow(manual) {
-      if (!S.started) return Promise.resolve();
-      if (Date.now() < S.rateLimitedUntil) return Promise.resolve();
+      if (!S.started) return Promise.resolve(null);
+      if (Date.now() < S.rateLimitedUntil) return Promise.resolve(null);
+      if (S.pollInFlightPromise) return S.pollInFlightPromise;
       var seq = ++S.pollSeq;
       if (manual) {
         var refreshBtn = $("refreshBtn");
@@ -166,25 +211,33 @@
         refreshBtn.classList.add("spin-once");
       }
       var timing = {};
-      return api("/me/player", null, false, timing).then(function (data) {
+      S.pollInFlightPromise = api("/me/player", null, false, timing).then(function (data) {
         var state = normalizePlayback(data);
         /* Fetch instant (request midpoint): the conservative anchor for
            progress_ms, and the reference for the anchor-mode deltas. */
         state.receivedAtMs = timing.t0 && timing.t1 ? (timing.t0 + timing.t1) / 2 : Date.now();
         var applied = applySnapshot(state, seq);
-        pollCount++;
-        if (state.trackUri) {
-          if (applied && (pollCount % 8 === 1 || manual)) fetchQueue(); /* queue rarely: quota-safe */
-          if (settings.layout === "devices" && (pollCount % 6 === 0 || manual)) fetchDevices();
-        } else if (pollCount % 4 === 1 || manual) {
-          fetchDevices();
+        if (applied) {
+          pollCount++;
+          if (state.trackUri) {
+            if (pollCount % 8 === 1 || manual) fetchQueue(); /* queue rarely: quota-safe */
+            if (settings.layout === "devices" &&
+                (pollCount % 6 === 0 || manual)) fetchDevices();
+          } else if (pollCount % 4 === 1 || manual) {
+            fetchDevices();
+          }
+          S.lastSyncAt = Date.now();
         }
-        hideLoading();
+        if (state.trackUri || !S.initialSyncing) hideLoading();
+        return state;
       }).catch(function (err) {
         handleApiError(err, manual);
-      }).then(function () {
-        /* spin-once ends by itself at 360deg: no abrupt stop. */
+        return null;
+      }).then(function (state) {
+        S.pollInFlightPromise = null;
+        return state;
       });
+      return S.pollInFlightPromise;
     }
     function handleApiError(err, manual) {
       if (err && (err.message === "no-token" || err.message === "no-refresh")) {
@@ -214,8 +267,9 @@
     }
     function schedulePolling() {
       clearTimeout(S.pollTimer);
+      var generation = ++S.pollGeneration;
       var tick = function () {
-        if (!S.started) return;
+        if (!S.started || generation !== S.pollGeneration) return;
         /* Quota-safe polling: Spotify's development-mode quota is shared
            per account and unpublished, and a 429 can lock the player out
            for hours. Five seconds while playing is the pace the Spotify
@@ -225,6 +279,7 @@
         var delay = S.awaiting ? 850 : (S.playback && S.playback.isPlaying ? 5000 : 30000);
         if (Date.now() < S.rateLimitedUntil) delay = Math.max(delay, S.rateLimitedUntil - Date.now());
         S.pollTimer = setTimeout(function () {
+          if (generation !== S.pollGeneration) return;
           if (document.hidden) { tick(); return; }
           pollNow(false).then(tick, tick);
         }, delay);
@@ -234,6 +289,48 @@
     function pollSoon(delays) {
       delays.forEach(function (delay) {
         setTimeout(function () { pollNow(false); }, delay);
+      });
+    }
+
+    /* Startup/return sync: Spotify can answer the first read with idle
+       or the previous track (eventual consistency), and ordinary idle
+       polling would then wait 30s -- exactly why the manual refresh
+       button seemed to fix it. Read playback first, then confirm with
+       two short retries. Queue/devices/lyrics never block this path;
+       Retry-After still stops everything, and the burst is capped. */
+    function initialSync(reason) {
+      if (!S.started || S.initialSyncing) return Promise.resolve();
+      if (Date.now() < S.rateLimitedUntil) {
+        hideLoading();
+        schedulePolling(); /* its delay already respects Retry-After */
+        return Promise.resolve();
+      }
+      S.initialSyncing = true;
+      var delays = [0, 750, 1900];
+      var startedAt = Date.now();
+      var chain = Promise.resolve(), foundTrack = false;
+      delays.forEach(function (delay, i) {
+        chain = chain.then(function () {
+          if (!S.started || Date.now() < S.rateLimitedUntil) return null;
+          if (foundTrack && i > 1) return null; /* one confirmation is enough */
+          return new Promise(function (resolve) {
+            setTimeout(resolve, Math.max(0, delay - (Date.now() - startedAt)));
+          })
+            .then(function () { return pollNow(false); })
+            .then(function (state) {
+              if (state && state.trackUri) { foundTrack = true; hideLoading(); }
+              return state;
+            });
+        });
+      });
+      return chain.then(function () {
+        S.initialSyncing = false;
+        hideLoading();
+        schedulePolling();
+      }, function () {
+        S.initialSyncing = false;
+        hideLoading();
+        schedulePolling();
       });
     }
 
@@ -508,7 +605,7 @@
     }
 
     /* ---------------- frame loop: progress + lyrics ---------------- */
-    var lastShownSecond = -1;
+    var lastShownSecond = -1, frameEls = null, lastSeekMax = null, lastSeekValue = null;
     function frameLoop(nowMs) {
       requestAnimationFrame(frameLoop);
       clockTick();
@@ -516,29 +613,42 @@
       var progressMs = displayProgressMs();
       var duration = S.playback.durationMs || 0;
       var shown = S.scrubMs != null ? S.scrubMs : progressMs;
-      var seek = $("seekBar");
+      if (!frameEls) frameEls = { seek: $("seekBar"), elapsed: $("timeElapsed"), remaining: $("timeRemaining") };
+      var seek = frameEls.seek;
       var seen = settings.layout !== "stage";
       if (seen && (document.activeElement !== seek || S.scrubMs == null)) {
-        seek.max = Math.max(duration, 1);
-        seek.value = Math.round(shown);
+        var seekMax = Math.max(duration, 1), seekValue = Math.round(shown);
+        if (lastSeekMax !== seekMax) { lastSeekMax = seekMax; seek.max = seekMax; }
+        if (lastSeekValue !== seekValue || Number(seek.value) !== seekValue) {
+          lastSeekValue = seekValue;
+          seek.value = seekValue;
+        }
       }
       if (seen) {
         paintRange(seek, duration > 0 ? shown / duration : 0);
-        if (!seek.style.boxShadow) seek.style.boxShadow = "0 2px 18px -4px color-mix(in srgb, var(--accent) 50%, transparent)";
+        if (!seek._shadowSet) {
+          seek._shadowSet = true;
+          seek.style.boxShadow = "0 2px 18px -4px color-mix(in srgb, var(--accent) 50%, transparent)";
+        }
       }
       var second = Math.floor(shown / 1000);
-      if (second !== lastShownSecond) {
+      var timeSeen = settings.layout !== "stage" || settings.stageBar;
+      if (!timeSeen) lastShownSecond = -1; /* repaint on the first visible frame */
+      else if (second !== lastShownSecond) {
         lastShownSecond = second;
-        $("timeElapsed").textContent = formatMs(shown);
-        $("timeRemaining").textContent = duration > 0 ? "-" + formatMs(Math.max(0, duration - shown)) : "--:--";
+        frameEls.elapsed.textContent = formatMs(shown);
+        frameEls.remaining.textContent = duration > 0 ? "-" + formatMs(Math.max(0, duration - shown)) : "--:--";
       }
       updateLyricPosition(false);
+      if (duration && progressMs < duration - 10000 &&
+          S.endRefreshFor === S.playback.trackUri) S.endRefreshFor = null;
       /* Track finished: pull the next one right away. */
-      if (effectivePlaying() && duration && progressMs >= duration - 400 &&
+      if (effectivePlaying() && duration && progressMs >= duration - 2500 &&
           S.endRefreshFor !== S.playback.trackUri) {
         S.endRefreshFor = S.playback.trackUri;
-        setTimeout(function () { pollNow(false); }, 900);
-        setTimeout(function () { pollNow(false); }, 2400);
+        var remainingMs = Math.max(0, duration - progressMs);
+        setTimeout(function () { pollNow(false); }, remainingMs + 250);
+        setTimeout(function () { pollNow(false); }, remainingMs + 1400);
       }
     }
     requestAnimationFrame(frameLoop);

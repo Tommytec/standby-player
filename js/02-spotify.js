@@ -131,7 +131,10 @@
       return ensureAccessToken().then(function (accessToken) {
         var t0 = Date.now();
         if (timing) timing.t0 = t0;
+        var ctl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : 0;
         return fetch("https://api.spotify.com/v1" + path, {
+          signal: ctl ? ctl.signal : undefined,
           method: options.method || "GET",
           headers: Object.assign(
             { Authorization: "Bearer " + accessToken },
@@ -139,6 +142,7 @@
           ),
           body: options.body ? JSON.stringify(options.body) : undefined
         }).then(function (res) {
+          clearTimeout(timer);
           var t1 = Date.now();
           if (timing) { timing.t1 = t1; timing.status = res.status; }
           measureClockSkew(res, t0, t1);
@@ -149,7 +153,7 @@
           if (res.status === 204) return null;
           if (res.status === 429) {
             var retryAfter = Number(res.headers.get("Retry-After")) || 5;
-            S.rateLimitedUntil = Date.now() + retryAfter * 1000;
+            S.rateLimitedUntil = Math.max(S.rateLimitedUntil, Date.now() + retryAfter * 1000);
             var rl = new Error("rate-limited");
             rl.status = 429;
             throw rl;
@@ -167,6 +171,9 @@
             }
             return data;
           });
+        }).catch(function (err) {
+          clearTimeout(timer);
+          throw err;
         });
       });
     }

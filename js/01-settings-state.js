@@ -6,6 +6,17 @@
        stays on Spotify Connect devices (Sonos). */
 
     var $ = function (id) { return document.getElementById(id); };
+    /* One live MediaQueryList instead of building a new one in frame loops.
+       Its matches value stays current, so every decision is unchanged. */
+    var coarsePointerQuery = window.matchMedia("(pointer: coarse)");
+    /* DOM writes only on a real change: assigning the same text, attribute
+       or class still invalidates style/layout in some engines. */
+    function setTextIfChanged(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+    function setAttrIfChanged(el, name, value) { if (el && el.getAttribute(name) !== value) el.setAttribute(name, value); }
+    function toggleClassIfChanged(el, name, on) {
+      on = !!on;
+      if (el && el.classList.contains(name) !== on) el.classList.toggle(name, on);
+    }
     function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
     function formatMs(ms) {
       var total = Math.max(0, Math.round(ms / 1000));
@@ -13,19 +24,37 @@
     }
     var clockFmt = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
     var dateFmt = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
+    var wallClockEls = null, wallClockDate = "";
     function updateWallClock() {
       var now = new Date();
       var t = clockFmt.format(now), d = dateFmt.format(now);
-      document.querySelectorAll("[data-clock-time]").forEach(function (el) {
+      if (!wallClockEls) wallClockEls = {
+        times: document.querySelectorAll("[data-clock-time]"),
+        dates: document.querySelectorAll("[data-clock-date]")
+      };
+      wallClockEls.times.forEach(function (el) {
         /* rewritten only when the minute changes, so the blink never restarts */
         if (el.dataset.v === t) return;
         el.dataset.v = t;
         el.innerHTML = t.replace(":", '<span class="colon">:</span>');
       });
-      document.querySelectorAll("[data-clock-date]").forEach(function (el) { el.textContent = d; });
+      if (d !== wallClockDate) {
+        wallClockDate = d;
+        wallClockEls.dates.forEach(function (el) { el.textContent = d; });
+      }
     }
     updateWallClock();
-    setInterval(updateWallClock, 500);
+    /* The visible value changes once a minute (the colon blink is CSS):
+       wake on the minute boundary instead of formatting dates twice a
+       second for the whole session. Returning to the tab refreshes at once. */
+    (function scheduleWallClock() {
+      var now = new Date();
+      var delay = 60050 - (now.getSeconds() * 1000 + now.getMilliseconds());
+      setTimeout(function () { updateWallClock(); scheduleWallClock(); }, delay);
+    })();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) updateWallClock();
+    });
 
     /* ---------------- persisted settings & credentials ---------------- */
     var LS = {
@@ -37,38 +66,37 @@
     function lsSet(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
     function lsDel(key) { try { localStorage.removeItem(key); } catch (e) {} }
 
-    /* Conservative Sonos default: half a second behind the reported
-       position, so a line never lights up before it is sung. The slider
-       (±10s) is only for a fixed residual skew. */
-    var DEFAULT_SYNC_OFFSET_MS = -1400;
+    /* Neutral default: trust the reported position exactly. The slider
+       (±10s) is only for a fixed residual skew chosen by the user. */
+    var DEFAULT_SYNC_OFFSET_MS = 0;
     var SYNC_LIMIT_MS = 10000;
-    var settings = { layout: "duo", blurBackground: true, showClock: false, coverAutoMotion: true, coverMotionIntensity: 1, showPlayerLyrics: true, ambientMotion: false, ambientMode: "orbit", lyricsHideControls: true, stageCover: false, stageBar: false, stageControls: false, stageNext: false, stageEmoji: true, stageStyle: "auto", stageIntensity: 1, stageReactive: true, stageChorus: true, stageArc: true, stageBeat: false, emojiModel: 1, stageRegie: true, stageWorlds: false, stageBlink: true, skyMode: "off", syncOffsetMs: DEFAULT_SYNC_OFFSET_MS, syncModel: 2 };
+    var settings = { layout: "duo", blurBackground: true, showClock: false, coverAutoMotion: true, coverMotionIntensity: 1, showPlayerLyrics: true, ambientMotion: false, ambientMode: "orbit", lyricsHideControls: true, stageCover: false, stageBar: false, stageControls: false, stageNext: false, stageEmoji: true, stageStyle: "auto", stageIntensity: 1, stageReactive: true, stageChorus: true, stageArc: true, stageBeat: false, emojiModel: 1, stageRegie: true, stageWorlds: true, stageBlink: true, skyMode: "off", syncOffsetMs: DEFAULT_SYNC_OFFSET_MS, syncModel: 2 };
     try {
       var savedSettings = JSON.parse(lsGet(LS.settings) || "null");
       if (savedSettings) {
         if (["duo", "lyrics", "clock", "devices", "stage"].indexOf(savedSettings.layout) >= 0) settings.layout = savedSettings.layout;
         settings.blurBackground = savedSettings.blurBackground !== false;
-        settings.showClock = savedSettings.showClock !== false;
-        settings.coverAutoMotion = savedSettings.coverAutoMotion === true;
-        settings.coverMotionIntensity = clamp(Number(savedSettings.coverMotionIntensity) || 1, 0.1, 1);
+        settings.showClock = savedSettings.showClock === true;
+        settings.coverAutoMotion = savedSettings.coverAutoMotion !== false;
+        settings.coverMotionIntensity = clamp(isFinite(Number(savedSettings.coverMotionIntensity)) && savedSettings.coverMotionIntensity != null ? Number(savedSettings.coverMotionIntensity) : 1, 0.1, 1);
         settings.showPlayerLyrics = savedSettings.showPlayerLyrics !== false;
         settings.ambientMotion = savedSettings.ambientMotion === true;
         settings.ambientMode = ["swap","zoom","orbit","wave","cascade"].includes(savedSettings.ambientMode) ? savedSettings.ambientMode : "orbit";
-        settings.lyricsHideControls = savedSettings.lyricsHideControls === true;
+        settings.lyricsHideControls = savedSettings.lyricsHideControls !== false;
         settings.stageCover = savedSettings.stageCover === true;
         settings.stageBar = savedSettings.stageBar === true;
         settings.stageControls = savedSettings.stageControls === true;
         settings.stageNext = savedSettings.stageNext === true;
         settings.stageEmoji = !savedSettings.emojiModel || savedSettings.stageEmoji !== false;
         settings.stageStyle = ["auto","calma","concerto","cinema"].includes(savedSettings.stageStyle) ? savedSettings.stageStyle : "auto";
-        settings.stageIntensity = clamp(Number(savedSettings.stageIntensity) || 1, 0.1, 1);
+        settings.stageIntensity = clamp(isFinite(Number(savedSettings.stageIntensity)) && savedSettings.stageIntensity != null ? Number(savedSettings.stageIntensity) : 1, 0.1, 1);
         settings.stageReactive = savedSettings.stageReactive !== false;
         settings.stageChorus = savedSettings.stageChorus !== false;
         settings.stageArc = savedSettings.stageArc !== false;
-        settings.stageBeat = savedSettings.stageBeat !== false;
+        settings.stageBeat = savedSettings.stageBeat === true;
         ["stageRegie", "stageBlink"].forEach(function (k) { settings[k] = savedSettings[k] !== false; });
-        settings.stageWorlds = false; /* blurred cover background, no random worlds */
-        settings.skyMode = "off"; /* blurred cover background, no random sky */
+        settings.stageWorlds = savedSettings.stageWorlds !== false;
+        settings.skyMode = ["off","nastri","stelle","bolle","aurora"].includes(savedSettings.skyMode) ? savedSettings.skyMode : "off";
         if (savedSettings.syncModel >= 2) {
           settings.syncOffsetMs = clamp(Number(savedSettings.syncOffsetMs) || 0, -SYNC_LIMIT_MS, SYNC_LIMIT_MS);
         } else {
@@ -135,6 +163,10 @@
       playback: null,          // normalized confirmed snapshot
       queue: [],
       devices: [],
+      devicesAt: 0,
+      devicesInFlight: null,
+      queueInFlight: null,
+      pollInFlightPromise: null,
       devicesError: null,
       devicesErrorDetail: null,
       devicesSignature: "",
@@ -147,6 +179,10 @@
       pollSeq: 0,
       appliedSeq: 0,
       pollTimer: 0,
+      pollGeneration: 0,
+      staleCandidateUri: null,
+      staleCandidateCount: 0,
+      staleCandidateAt: 0,
       pollInFlight: false,
       rateLimitedUntil: 0,
       errorStreak: 0,
@@ -167,6 +203,17 @@
       bestRtt: Infinity
     };
     var lyricsCache = new Map();   // trackUri -> {lines, instrumental, missing}
+    var lyricsInFlight = new Map();
+    /* Last known Connect devices paint instantly on reopen; a background
+       refresh replaces them without ever blanking the list first. */
+    try {
+      var cachedDevices = JSON.parse(lsGet("standby.devicesCache") || "null");
+      if (cachedDevices && Array.isArray(cachedDevices.devices) &&
+          Date.now() - (cachedDevices.at || 0) < 86400000) {
+        S.devices = cachedDevices.devices;
+        S.devicesAt = cachedDevices.at || 0;
+      }
+    } catch (e) {}
     var contextCache = new Map();  // context uri -> name
 
     var appEl = $("app");

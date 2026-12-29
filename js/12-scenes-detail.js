@@ -4,7 +4,6 @@
        are painted once per size (plusStill, from 11-stage-plus.js, which
        is only called while drawing, after every script has loaded). */
     function disc(c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); }
-
     SCENE_DRAW.notte = function (c, w, h, t) {
       wash(c, w, h, "18,24,80", 0.6, 0.12);
       stars(c, w, h * 0.85, t, 220, 81, 0.0025, 1.8);
@@ -87,9 +86,8 @@
       for (var car = 0; car < 14; car++) {
         var dir = car % 2 ? 1 : -1, q = frac(sr(car, 1) + t * (0.05 + sr(car, 2) * 0.05)), cx = dir > 0 ? q * 1.3 * w - w * 0.15 : w * 1.15 - q * 1.3 * w;
         var cy = street + (dir > 0 ? h * 0.042 : h * 0.018), col2 = dir > 0 ? "255,80,70" : "255,240,200";
-        var lg = c.createLinearGradient(cx - dir * w * 0.07, 0, cx, 0);
-        lg.addColorStop(0, "rgba(" + col2 + ",0)"); lg.addColorStop(1, "rgba(" + col2 + ",0.8)");
-        c.fillStyle = lg; c.fillRect(dir > 0 ? cx - w * 0.07 : cx, cy - 1.5, w * 0.07, 3);
+        /* light trail as a stretched glow sprite, no gradient per car */
+        sceneGlow(c, cx - dir * w * 0.035, cy, w * 0.035, 2.5, col2, 0.55);
         sceneGlow(c, cx, cy, 12, 9, col2, 0.9);
       }
     };
@@ -101,11 +99,6 @@
       for (var i = 0; i < 6; i++) {
         var x = w * (0.07 + i * 0.172), a = Math.sin(t * (0.55 + i * 0.07) + i * 1.9) * 0.55, len = h * 1.15;
         c.save(); c.translate(x, rail); c.rotate(-a);
-        [[w * 0.085, 0.2], [w * 0.035, 0.22]].forEach(function (b) {
-          var g = c.createLinearGradient(0, 0, 0, len);
-          g.addColorStop(0, "rgba(" + cols[i] + "," + b[1] * 2 + ")"); g.addColorStop(1, "rgba(" + cols[i] + ",0)");
-          c.fillStyle = g; c.beginPath(); c.moveTo(-8, 12); c.lineTo(8, 12); c.lineTo(b[0], len); c.lineTo(-b[0], len); c.fill();
-        });
         /* the lamp itself: yoke, body, lens */
         c.fillStyle = "rgba(20,18,30,0.95)"; c.fillRect(-13, -10, 26, 24);
         c.strokeStyle = "rgba(170,170,200,0.6)"; c.lineWidth = 2; c.strokeRect(-13, -10, 26, 24);
@@ -230,10 +223,7 @@
       var mare = SCENE_DRAW.mare, strada = SCENE_DRAW.strada, sole = SCENE_DRAW.sole;
       SCENE_DRAW.mare = function (c, w, h, t) {
         stars(c, w, h * 0.5, t, 60, 95, 0.001, 1.3);
-        var lx = w * 0.12, ly = h * 0.47, a = t * 0.55, reach = Math.cos(a), len = w * 0.55 * reach;
-        var g = c.createLinearGradient(lx, ly, lx + len || lx + 1, ly);
-        g.addColorStop(0, "rgba(255,240,180," + 0.45 * Math.abs(reach) + ")"); g.addColorStop(1, "rgba(255,240,180,0)");
-        c.fillStyle = g; c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + len, ly - h * 0.09); c.lineTo(lx + len, ly + h * 0.09); c.fill();
+        var lx = w * 0.12, ly = h * 0.47; /* lighthouse stays, dominant beam removed */
         c.fillStyle = "rgba(225,235,250,0.75)"; c.beginPath(); c.moveTo(lx - 16, h * 0.68); c.lineTo(lx - 8, ly + 8); c.lineTo(lx + 8, ly + 8); c.lineTo(lx + 16, h * 0.68); c.fill();
         c.fillStyle = "rgba(220,70,70,0.85)"; c.fillRect(lx - 11, h * 0.53, 22, h * 0.035); c.fillRect(lx - 14, h * 0.61, 28, h * 0.035);
         c.fillRect(lx - 11, ly - 14, 22, 6);

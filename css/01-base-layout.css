@@ -53,7 +53,7 @@
       #app { position: relative; height: 100dvh; overflow: hidden; background: #000; user-select: none; -webkit-user-select: none; }
       #app.cinema { position: fixed; inset: 0; z-index: 999; height: 100dvh; }
       #app.chrome-hidden { cursor: none; }
-      #backdrop { position: absolute; inset: 0; overflow: hidden; background: #000; }
+      #backdrop { position: absolute; inset: 0; overflow: hidden; background: #000; contain: strict; }
       .bg-layer {
         position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover;
         opacity: 0; transform: scale(1.3);
@@ -68,10 +68,13 @@
       @keyframes bg-pan { from { translate: -1.6% -1%; } to { translate: 1.6% 0.8%; } }
       @keyframes bg-zoom { from { scale: 1.22; } to { scale: 1.36; } }
       @keyframes bg-turn { from { rotate: -2deg; } to { rotate: 2.2deg; } }
-      #backdrop.no-blur .bg-layer { display: none; }
-      .bg-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.52) 52%, rgba(0,0,0,0.9) 100%); transition: background 1s ease; }
-      #backdrop.no-blur .bg-shade { background: radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, rgba(0,0,0,0.92) 60%); }
-      .bg-vignette { position: absolute; inset: 0; background: radial-gradient(115% 100% at 50% 42%, transparent 55%, rgba(0,0,0,0.5) 100%); }
+      #app:not(.layout-stage) #backdrop.no-blur .bg-layer { display: none; }
+      /* Shade and vignette share one fullscreen layer: the vignette used to
+         sit directly above the shade, so stacking both gradients here is
+         pixel-identical with one less fullscreen composite. */
+      .bg-shade { position: absolute; inset: 0; background: radial-gradient(115% 100% at 50% 42%, transparent 55%, rgba(0,0,0,0.5) 100%), linear-gradient(180deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.52) 52%, rgba(0,0,0,0.9) 100%); transition: background 1s ease; }
+      #app:not(.layout-stage) #backdrop.no-blur .bg-shade { background: radial-gradient(115% 100% at 50% 42%, transparent 55%, rgba(0,0,0,0.5) 100%), radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, rgba(0,0,0,0.92) 60%); }
+      .bg-vignette { display: none; }
 
       #shell {
         position: relative; z-index: 10; margin: 0 auto; height: 100%;
@@ -82,9 +85,11 @@
       html[data-hatch-target="tv"] #shell { padding: 4% 5%; }
 
       /* ---------- top bar ---------- */
-      #topbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; transition: opacity 0.7s ease; }
-      .chrome-fade { transition: opacity 0.7s ease; }
-      #app.chrome-hidden .chrome-fade { opacity: 0; pointer-events: none; }
+      #topbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; transition: opacity 0.7s ease, visibility 0s linear 0s; }
+      /* Same fade as before; once fully transparent the chrome also leaves
+         the compositor, so its backdrop blur costs nothing while hidden. */
+      .chrome-fade { transition: opacity 0.7s ease, visibility 0s linear 0s; }
+      #app.chrome-hidden .chrome-fade { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.7s ease, visibility 0s linear 0.7s; }
       .segmented { display: flex; border-radius: 999px; background: rgba(255,255,255,0.1); padding: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
       .segmented button { display: flex; align-items: center; gap: 6px; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.75); }
       .segmented button svg { width: 16px; height: 16px; }
@@ -264,15 +269,18 @@
       .cover-sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 28%, transparent 78%, rgba(0,0,0,0.18) 100%); }
 
       /* ---------- title / artist ---------- */
+      /* Long titles wrap to at most two lines at the fixed size; the
+         ellipsis only appears when even two lines are not enough. */
       #trackTitle {
         margin: 0; font-size: var(--title-size); line-height: 1.06; font-weight: 800; letter-spacing: -0.02em;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        min-width: 0; max-width: 100%; white-space: normal; overflow: hidden; overflow-wrap: break-word;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
         transition: font-size 0.95s var(--ease-out);
       }
       .explicit-badge { display: inline-flex; align-items: center; margin-left: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.25); font-size: 0.38em; font-weight: 700; letter-spacing: 0.04em; vertical-align: middle; transform: translateY(-0.35em); }
       #artistName {
         margin: 2px 0 0; font-size: var(--artist-size); font-weight: 600; color: var(--accent);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         text-shadow: 0 2px 18px rgba(0,0,0,0.55);
         transition: color 0.9s ease, font-size 0.95s var(--ease-out);
       }
@@ -283,7 +291,7 @@
         box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
       }
       #contextChip svg { width: 14px; height: 14px; flex-shrink: 0; }
-      #contextChip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #contextChip span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       /* Duo lyrics: plain lines as in the first version, high contrast,
          blur entrance on every line change, karaoke fill word by word. */
@@ -391,7 +399,7 @@
       .up-num { display: flex; width: 26px; height: 26px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
       #upcoming li:first-child .up-num { background: var(--accent); color: #000; }
       .up-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .up-artists { min-width: 0; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .up-artists { flex: 0 1 42%; max-width: 42%; min-width: 0; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #instrumentalNote { margin: 0; overflow: hidden; text-align: center; font-size: 15px; font-weight: 500; color: rgba(255,255,255,0.45); max-height: 0; opacity: 0; transition: all 0.95s var(--ease-out); }
       #app.layout-lyrics.no-lyrics.instrumental #instrumentalNote { margin-top: 16px; max-height: 32px; opacity: 1; }
 
@@ -403,7 +411,7 @@
         mask-image: linear-gradient(180deg, transparent 0%, black 5%, black 95%, transparent 100%);
         -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 5%, black 95%, transparent 100%);
       }
-      #lyricsStack { position: absolute; left: 0; right: 0; top: 50%; padding: 0 clamp(24px, 2.6vw, 40px); will-change: transform; }
+      #lyricsStack { position: absolute; left: 0; right: 0; top: 50%; padding: 0 clamp(24px, 2.6vw, 40px); } /* no permanent will-change: the spring transform promotes it only while moving */
       .lyric-line { padding: 10px 0; }
       .lyric-line p {
         margin: 0; padding: 0.08em 0.28em 0.16em 0; overflow: visible; overflow-wrap: break-word;
@@ -471,7 +479,7 @@
       .devices-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
       .devices-title { flex: 1; min-width: 0; }
       .devices-head h2 { margin: 0; font-size: clamp(1.9rem, 3.6vw, 2.6rem); line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; }
-      #devicesNowPlaying { margin: 6px 0 0; font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #devicesNowPlaying { max-width: 100%; margin: 6px 0 0; font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #devicesRefreshBtn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
       #devicesRefreshBtn:hover { background: rgba(255,255,255,0.17); }
       #devicesRefreshBtn svg { width: 19px; height: 19px; }

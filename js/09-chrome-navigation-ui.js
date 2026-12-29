@@ -36,7 +36,7 @@
        by hand, or once a genuine click/keypress is refused too
        (embedded somewhere that forbids it): exiting fullscreen must
        never make the next click throw the user back in. */
-    var autoFsArmed = document.documentElement.dataset.hatchView !== "widget";
+    var autoFsArmed = document.documentElement.dataset.hatchView !== "widget" && document.documentElement.dataset.device !== "phone";
     var autoFsInFlight = false;
     var autoFsRetry = false;
     var autoFsEnteredAt = 0;
@@ -228,8 +228,9 @@
       var active = document.activeElement;
       if (active && active.tagName === "INPUT" &&
           (event.key === "ArrowLeft" || event.key === "ArrowRight")) return;
+      var settingsOpen = !$("settings").classList.contains("hidden");
       var candidates = Array.prototype.slice.call(
-        document.querySelectorAll("[data-nav]:not([disabled])")
+        document.querySelectorAll((settingsOpen ? "#settings " : "") + "[data-nav]:not([disabled])")
       ).filter(function (el) {
         return el.offsetParent !== null &&
           getComputedStyle(el).visibility !== "hidden";
@@ -237,7 +238,9 @@
       if (!candidates.length) return;
       event.preventDefault();
       if (!active || candidates.indexOf(active) < 0) {
-        var primary = document.querySelector("[data-primary]") || candidates[0];
+        var primary = settingsOpen
+          ? document.querySelector('#settings [data-tab][aria-selected="true"]') || candidates[0]
+          : document.querySelector("[data-primary]") || candidates[0];
         primary.focus();
         return;
       }
@@ -262,7 +265,16 @@
     function toggleSettings(force) {
       var panel = $("settings");
       var show = force != null ? force : panel.classList.contains("hidden");
-      if (show) fadeShow(panel); else fadeHide(panel);
+      if (show) {
+        fadeShow(panel);
+        renderLayout(); /* slider fills get their real visible width */
+        var activeTab = document.querySelector('#settings [data-tab][aria-selected="true"]');
+        if (activeTab) activeTab.focus({ preventScroll: true });
+      } else {
+        var focusInside = panel.contains(document.activeElement);
+        fadeHide(panel);
+        if (focusInside) $("settingsBtn").focus({ preventScroll: true });
+      }
       $("settingsBtn").setAttribute("aria-expanded", show ? "true" : "false");
       if (show) wakeChrome();
       else scheduleChromeHide();
@@ -292,17 +304,40 @@
       btn.addEventListener("click", function () { openLayout(btn.dataset.layoutBtn); });
     });
     $("deviceLabel").addEventListener("click", function () { openLayout("devices"); });
-    $("devicesRefreshBtn").addEventListener("click", function () { refreshDevices(); });
+    $("devicesRefreshBtn").addEventListener("click", function () { refreshDevices(true); });
     $("refreshBtn").addEventListener("click", function () {
-      if (settings.layout === "devices") refreshDevices();
+      if (settings.layout === "devices") refreshDevices(true);
       else pollNow(true);
     });
     $("fullscreenBtn").addEventListener("click", toggleFullscreen);
     $("settingsBtn").addEventListener("click", function () { toggleSettings(); });
+    /* Inside the panel nothing closes it: toggles, tabs, sliders and
+       drags stop here. A drag that starts inside and releases outside
+       also must not become an outside click. Only a genuine outside
+       click or the settings button itself closes the page. */
+    var settingsPointerInside = false, suppressSettingsCloseUntil = 0;
+    $("settings").addEventListener("pointerdown", function (event) {
+      settingsPointerInside = true;
+      event.stopPropagation();
+    });
+    $("settings").addEventListener("click", function (event) {
+      settingsPointerInside = false;
+      event.stopPropagation();
+    });
+    document.addEventListener("pointerup", function (event) {
+      if (settingsPointerInside &&
+          !(event.target.closest && event.target.closest("#settings")))
+        suppressSettingsCloseUntil = Date.now() + 700;
+      settingsPointerInside = false;
+    }, true);
+    document.addEventListener("pointercancel", function () { settingsPointerInside = false; }, true);
     document.addEventListener("click", function (event) {
       var panel = $("settings");
-      if (!panel.classList.contains("hidden") &&
-          !event.target.closest("#settings, #settingsBtn")) toggleSettings(false);
+      var path = event.composedPath ? event.composedPath() : [];
+      var inside = path.indexOf(panel) >= 0 || path.indexOf($("settingsBtn")) >= 0 ||
+        (event.target.closest && event.target.closest("#settings, #settingsBtn"));
+      if (!panel.classList.contains("hidden") && !inside &&
+          Date.now() > suppressSettingsCloseUntil) toggleSettings(false);
     });
     [["toggleStageCover", "stageCover"], ["toggleStageBar", "stageBar"], ["toggleStageControls", "stageControls"]].forEach(function (o) {
       $(o[0]).addEventListener("click", function () {
@@ -311,7 +346,7 @@
       });
     });
     $("toggleStageNext").addEventListener("click", function () {
-      settings.stageNext = settings.stageNext === false;
+      settings.stageNext = !settings.stageNext;
       saveSettings(); renderLayout();
     });
     document.querySelectorAll("[data-stage-style]").forEach(function (b) {
@@ -322,7 +357,9 @@
     });
     $("stageIntensity").addEventListener("input", function (event) {
       settings.stageIntensity = clamp((Number(event.target.value) || 60) / 100, 0.1, 1);
-      saveSettings(); renderLayout();
+      paintRange(event.target, settings.stageIntensity);
+      setTextIfChanged($("stageIntensityVal"), Math.round(settings.stageIntensity * 100) + "%");
+      scheduleSaveAndRender();
     });
     $("toggleStageReactive").addEventListener("click", function () {
       settings.stageReactive = !settings.stageReactive; saveSettings(); renderLayout();
@@ -358,7 +395,9 @@
     });
     $("coverMotionIntensity").addEventListener("input", function (event) {
       settings.coverMotionIntensity = clamp((Number(event.target.value) || 50) / 100, 0.1, 1);
-      saveSettings(); renderLayout(); updateCoverAutoMotion();
+      paintRange(event.target, settings.coverMotionIntensity);
+      setTextIfChanged($("coverMotionIntensityVal"), Math.round(settings.coverMotionIntensity * 100) + "%");
+      scheduleSaveAndRender(); updateCoverAutoMotion();
     });
     document.querySelectorAll("[data-ambient-mode]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -396,9 +435,11 @@
       var next = clamp(Number(event.target.value) || 0, -SYNC_LIMIT_MS, SYNC_LIMIT_MS);
       var delta = next - settings.syncOffsetMs;
       settings.syncOffsetMs = next;
-      saveSettings();
+      paintRange(event.target, (next + SYNC_LIMIT_MS) / (2 * SYNC_LIMIT_MS));
+      setTextIfChanged($("syncOffsetVal"),
+        (next > 0 ? "+" : "") + (next / 1000).toFixed(1).replace(".", ",") + " s");
       applySyncDelta(delta);
-      renderLayout();
+      scheduleSaveAndRender();
     });
     $("syncReset").addEventListener("click", function () {
       var delta = -settings.syncOffsetMs;
@@ -411,10 +452,12 @@
     $("disconnectBtn").addEventListener("click", function () {
       tokens = null;
       saveTokens();
+      clearDeviceDiscovery();
       toggleSettings(false);
       showSetup(null);
     });
     $("changeClientBtn").addEventListener("click", function () {
+      clearDeviceDiscovery();
       toggleSettings(false);
       showSetup(null, true);
     });
@@ -466,9 +509,13 @@
         updateLyricPosition(true);
       }, 160);
     });
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && S.started) pollNow(false);
-    });
+    function returnSync() {
+      if (!document.hidden && S.started && Date.now() - (S.lastSyncAt || 0) > 8000)
+        initialSync("return");
+    }
+    document.addEventListener("visibilitychange", returnSync);
+    window.addEventListener("pageshow", returnSync);
+    window.addEventListener("focus", returnSync);
 
     /* ---------------- setup flow ---------------- */
     function showSetupError(text) {
@@ -499,7 +546,7 @@
       showSetupError(errorText || null);
       fadeShow($("setupOverlay"));
       if (focusClientId) setTimeout(function () { $("clientIdInput").focus(); }, 60);
-      else if (document.documentElement.dataset.hatchTarget === "tv") {
+      else if (document.documentElement.dataset.hatchTarget === "tv" || document.documentElement.dataset.device === "tv") {
         setTimeout(function () { $("connectBtn").focus({ preventScroll: true }); }, 60);
       }
     }
@@ -510,11 +557,12 @@
       fadeHide($("setupOverlay"), 750);
       S.started = true;
       renderLayout();
-      pollNow(false);
-      schedulePolling();
+      $("loadingText").textContent = "Sincronizzo con Spotify…";
+      fadeShow($("loadingOverlay"));
+      initialSync("start");
       if (settings.layout === "devices") setTimeout(refreshDevices, 350);
       wakeChrome();
-      if (document.documentElement.dataset.hatchTarget === "tv" || window.innerWidth >= 1024) {
+      if (document.documentElement.dataset.hatchTarget === "tv" || document.documentElement.dataset.device === "tv" || window.innerWidth >= 1024) {
         setTimeout(function () {
           var primary = document.querySelector("[data-primary]");
           if (primary) primary.focus({ preventScroll: true });

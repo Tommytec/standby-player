@@ -1,0 +1,1153 @@
+/* =====================================================================
+   DEVICE ADAPTATION
+   The layout follows the available viewport and input method instead of
+   trusting the user-agent alone. Existing visual styles and scene effects
+   remain intact; this layer only adapts sizing, touch targets and spacing.
+   ===================================================================== */
+
+:root {
+  --app-height: 100dvh;
+  --safe-top: max(env(safe-area-inset-top, 0px), 0px);
+  --safe-right: max(env(safe-area-inset-right, 0px), 0px);
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+  --safe-left: max(env(safe-area-inset-left, 0px), 0px);
+}
+
+html, body { min-height: 100%; }
+#app { height: var(--app-height, 100dvh); }
+#app.cinema { height: var(--app-height, 100dvh); }
+#stageScene, #stageFx {
+  width: 100vw;
+  height: var(--app-height, 100dvh);
+}
+#main, #playerCol, #lyricsPanel, #stageView { min-width: 0; }
+#main { overscroll-behavior: contain; }
+#settings, #setupOverlay { overscroll-behavior: contain; }
+
+/* Phones, including Android Chrome and iOS Safari. */
+html[data-device="phone"] #shell {
+  padding-top: max(var(--safe-top), 8px);
+  padding-right: max(var(--safe-right), 12px);
+  padding-bottom: calc(8px + var(--safe-bottom));
+  padding-left: max(var(--safe-left), 12px);
+}
+html[data-device="phone"] #topbar {
+  gap: 6px;
+  padding-bottom: 5px;
+  align-items: center;
+}
+html[data-device="phone"] .segmented {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 17px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html[data-device="phone"] .segmented button {
+  min-width: 34px;
+  min-height: 40px;
+  justify-content: center;
+  padding: 7px 8px;
+  gap: 0;
+}
+html[data-device="phone"] .segmented button svg { width: 17px; height: 17px; }
+html[data-device="phone"] .top-actions { gap: 4px; }
+html[data-device="phone"] .icon-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html[data-device="phone"] .icon-btn svg { width: 18px; height: 18px; }
+html[data-device="phone"] #app.layout-duo { --cover-size: min(64vw, 34dvh, 360px); }
+html[data-device="phone"] #app.layout-lyrics { --cover-size: min(52vw, 24dvh, 290px); }
+html[data-device="phone"] #app.layout-lyrics.clock-on { --cover-size: min(48vw, 21dvh, 260px); }
+html[data-device="phone"] #app.layout-lyrics.no-lyrics { --cover-size: min(64vw, 32dvh, 340px); }
+html[data-device="phone"] #app.layout-duo #main,
+html[data-device="phone"] #app.layout-lyrics #main {
+  gap: 16px;
+  padding: 8px 0 16px;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-device="phone"] #app.layout-duo #playerCol,
+html[data-device="phone"] #app.layout-lyrics #playerCol {
+  gap: 14px;
+  padding: 0 2px;
+}
+html[data-device="phone"] #app.layout-duo #infoBlock,
+html[data-device="phone"] #app.layout-lyrics #infoBlock {
+  max-width: 100%;
+  padding: 0 4px;
+  text-align: center;
+}
+html[data-device="phone"] #trackTitle {
+  font-size: clamp(1.35rem, 6vw, 2.15rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+html[data-device="phone"] #artistName {
+  font-size: clamp(1rem, 4.2vw, 1.3rem);
+}
+html[data-device="phone"] #duoLyrics {
+  --duo-lyrics-h: 4.6rem;
+  margin-top: 5px;
+}
+html[data-device="phone"] #duoCurrent { font-size: clamp(1.2rem, 5vw, 1.55rem); }
+html[data-device="phone"] #duoNext { font-size: clamp(0.95rem, 4vw, 1.1rem); }
+html[data-device="phone"] #app.layout-lyrics #lyricsPanel {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44dvh;
+  padding: 0;
+}
+html[data-device="phone"] .lyric-line { padding: 8px 12px; margin: 0 -12px; }
+html[data-device="phone"] .lyric-line p { font-size: clamp(1.25rem, 5.2vw, 1.65rem); line-height: 1.3; }
+html[data-device="phone"] #lyricsStack { padding-left: 18px; padding-right: 18px; }
+html[data-device="phone"] #playBtn { width: 62px; height: 62px; }
+html[data-device="phone"] .ghost-btn.side { width: 48px; height: 48px; }
+html[data-device="phone"] .ghost-btn.small { width: 42px; height: 42px; }
+html[data-device="phone"] #controls { gap: 2px; }
+html[data-device="phone"] #volumeSlider { width: min(34vw, 128px); }
+html[data-device="phone"] #progressBlock { width: 100%; }
+html[data-device="phone"] #settings {
+  top: 46px;
+  right: 0;
+  width: min(390px, calc(100vw - 20px));
+  max-width: calc(100vw - 20px);
+  max-height: calc(var(--app-height, 100dvh) - 62px);
+  padding: 12px;
+  border-radius: 20px;
+}
+html[data-device="phone"] .set-tabs { gap: 2px; }
+html[data-device="phone"] .set-tabs button { padding: 8px 7px; font-size: 12px; }
+html[data-device="phone"] .toggle-row { min-height: 48px; padding: 10px 6px; }
+html[data-device="phone"] .mini-btn { min-height: 38px; padding: 6px 9px; }
+html[data-device="phone"] #setupOverlay {
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: max(var(--safe-top), 12px) 12px calc(16px + var(--safe-bottom));
+}
+html[data-device="phone"] #setupInner {
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  padding: 8px 0;
+  gap: 16px;
+}
+html[data-device="phone"] #setupInner h1 { font-size: clamp(2.1rem, 10vw, 3rem); }
+html[data-device="phone"] .setup-lead { font-size: 1rem; }
+html[data-device="phone"] .steps { gap: 12px; }
+html[data-device="phone"] .steps p { font-size: 14px; }
+html[data-device="phone"] .setup-card { padding: 18px; }
+html[data-device="phone"] #connectBtn { min-height: 52px; }
+/* Scena is deliberately not resized here: its own fit owns the frame. */
+
+/* Very narrow phones: keep the five navigation icons and actions on one row. */
+@media (max-width: 390px) {
+  html[data-device="phone"] #topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  html[data-device="phone"] .segmented { min-width: 0; justify-content: space-between; }
+  html[data-device="phone"] .segmented button { min-width: 30px; padding: 6px 5px; }
+  html[data-device="phone"] .top-actions { gap: 3px; }
+  html[data-device="phone"] .icon-btn { width: 32px; height: 32px; min-height: 32px; }
+}
+
+/* Compact phone landscape: restore a cinematic side-by-side player instead
+   of forcing the portrait stack into a short viewport. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  html[data-device="phone"] #shell {
+    padding-top: max(var(--safe-top), 5px);
+    padding-bottom: calc(5px + var(--safe-bottom));
+    padding-left: max(var(--safe-left), 12px);
+    padding-right: max(var(--safe-right), 12px);
+  }
+  html[data-device="phone"] #topbar { padding-bottom: 2px; }
+  html[data-device="phone"] #app.layout-duo #main {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: clamp(12px, 2.5vw, 24px);
+    overflow: hidden;
+    padding: 0;
+  }
+  html[data-device="phone"] #app.layout-duo #playerCol { display: contents; }
+  html[data-device="phone"] #app.layout-duo { --cover-size: min(31vw, 66dvh, 230px); }
+  html[data-device="phone"] #app.layout-duo #infoBlock { text-align: left; }
+  html[data-device="phone"] #app.layout-duo #duoLyrics { text-align: left; }
+  html[data-device="phone"] #app.layout-lyrics #main {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    overflow: hidden;
+    padding: 0;
+  }
+  html[data-device="phone"] #app.layout-lyrics #playerCol {
+    display: flex;
+    flex: 0 0 40%;
+    justify-content: center;
+    gap: 5px;
+    padding: 0;
+  }
+  html[data-device="phone"] #app.layout-lyrics { --cover-size: min(22vw, 43dvh, 160px); }
+  html[data-device="phone"] #app.layout-lyrics.clock-on { --cover-size: min(19vw, 36dvh, 136px); }
+  html[data-device="phone"] #app.layout-lyrics #infoBlock { text-align: center; }
+  html[data-device="phone"] #app.layout-lyrics #lyricsPanel {
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
+    max-width: none;
+    align-self: stretch;
+  }
+  html[data-device="phone"] #upcoming,
+  html[data-device="phone"] #contextChipWrap,
+  html[data-device="phone"] #volumeRow { display: none !important; }
+  html[data-device="phone"] #duoLyrics { --duo-lyrics-h: 3.8rem; margin-top: 2px; }
+  html[data-device="phone"] #duoCurrent { font-size: clamp(1rem, 3.5vw, 1.3rem); }
+  html[data-device="phone"] #trackTitle { font-size: clamp(1.1rem, 3.2vw, 1.65rem); }
+  html[data-device="phone"] #artistName { font-size: clamp(0.85rem, 2.2vw, 1.05rem); }
+  html[data-device="phone"] #playBtn { width: 48px; height: 48px; }
+  html[data-device="phone"] .lyric-line p { font-size: clamp(1.05rem, 3.4vw, 1.4rem); }
+  html[data-device="phone"] #footer { padding-top: 4px; }
+}
+
+/* Tablets keep the richer layout but use the real dynamic viewport height. */
+html[data-device="tablet"] #shell {
+  padding-top: max(var(--safe-top), 10px);
+  padding-bottom: calc(10px + var(--safe-bottom));
+}
+html[data-device="tablet"] #app.layout-duo { --cover-size: min(48vw, 42dvh, 430px); }
+html[data-device="tablet"] #app.layout-lyrics { --cover-size: min(38vw, 33dvh, 360px); }
+
+/* TV browsers and TV boxes: favour distance readability and overscan-safe
+   framing. Explicit hatch_target=tv continues to work as before. */
+html[data-device="tv"] #shell,
+html[data-hatch-target="tv"] #shell { padding: 4% 5%; }
+html[data-device="tv"] #upcoming,
+html[data-device="tv"] #contextChipWrap,
+html[data-device="tv"] #volumeRow,
+html[data-hatch-target="tv"] #upcoming,
+html[data-hatch-target="tv"] #contextChipWrap,
+html[data-hatch-target="tv"] #volumeRow { display: none !important; }
+html[data-device="tv"] #app.layout-duo,
+html[data-hatch-target="tv"] #app.layout-duo { --cover-size: min(32vw, 58dvh); }
+html[data-device="tv"] #app.layout-lyrics,
+html[data-hatch-target="tv"] #app.layout-lyrics { --cover-size: min(28vw, 34dvh); }
+html[data-device="tv"] .lyric-line p,
+html[data-hatch-target="tv"] .lyric-line p { font-size: 1.6rem; }
+
+/* Touch browsers do not have a meaningful hover state. Prevent sticky hover
+   transforms while keeping the pressed animation and all visual effects. */
+@media (hover: none) and (pointer: coarse) {
+  .pressable:hover { transform: none; }
+  .icon-btn:hover, .settings-actions button:hover { background-color: inherit; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-device="phone"] #stageText,
+  html[data-device="phone"] .lyric-line { scroll-behavior: auto; }
+}
+
+/* =====================================================================
+   SMALL VIEWPORTS (viewport-driven, not touch-driven)
+   A narrow desktop window, a phone browser that reports no coarse
+   pointer, and split-screen all land here. Normal PC sizes never match
+   these queries, so the desktop/TV presentation is unchanged. Scena
+   text/canvas sizing is not touched; only chrome, settings and the
+   non-stage layouts adapt.
+   ===================================================================== */
+#shell, #main, #infoBlock, #playerCol, #lyricsPanel, #devicesView, #idleView { min-width: 0; }
+#infoBlock [data-slide] { min-width: 0; max-width: 100%; }
+
+/* Cover glow on small screens: the 56px filter blur on a solid square
+   repainted on every accent/translate change and could show a clipped
+   square edge inside the scrolling column. A radial gradient that
+   reaches zero before its box edge gives the same soft halo with no
+   filter, no hard edge and only composited transform/opacity motion.
+   The blurred album backdrop keeps its tiny pre-blurred bitmap, with a
+   smaller overscan layer and gentler drift so mobile GPUs composite
+   far fewer pixels; it still covers every edge at all times. */
+@media (max-width: 820px), (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  #coverHalo {
+    inset: -18%; width: auto; height: auto; filter: none; border-radius: 50%;
+    background: radial-gradient(closest-side,
+      color-mix(in srgb, var(--accent) 52%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 30%, transparent) 42%,
+      color-mix(in srgb, var(--accent) 10%, transparent) 68%,
+      transparent 82%);
+  }
+  .bg-layer { inset: -6%; width: 112%; height: 112%; }
+  @keyframes bg-pan { from { translate: -1% -0.7%; } to { translate: 1% 0.6%; } }
+  @keyframes bg-zoom { from { scale: 1.07; } to { scale: 1.14; } }
+  @keyframes bg-turn { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
+  #backdrop::after { inset: -12%; }
+  /* Glass blur is the other big mobile cost: same frosted look, a
+     radius small GPUs can actually composite at 60fps. */
+  .segmented, .icon-btn, #volumeRow, #contextChip, #upcoming ul, #notice, #fsHint,
+  .device-btn, .device-card, #deviceResult, #devicesRefreshBtn {
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
+  #settings {
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    backdrop-filter: blur(22px) saturate(1.6);
+  }
+  #app.layout-clock #playerCol {
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+  #seekTrack {
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    backdrop-filter: blur(10px) saturate(1.3);
+  }
+  .setup-card {
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+}
+
+/* Tablet portrait and small windows: keep the stacked composition
+   centred and inside the frame instead of stretching edge to edge. */
+@media (max-width: 900px) and (orientation: portrait) {
+  #app:not(.layout-stage) #shell {
+    padding-top: max(var(--safe-top), 10px);
+    padding-right: max(var(--safe-right), 18px);
+    padding-bottom: calc(10px + var(--safe-bottom));
+    padding-left: max(var(--safe-left), 18px);
+  }
+  #app.layout-duo { --cover-size: min(58vw, 38dvh, 430px); }
+  #app.layout-duo.clock-on { --cover-size: min(54vw, 34dvh, 400px); }
+  #app.layout-lyrics { --cover-size: min(46vw, 30dvh, 360px); }
+  #app.layout-lyrics.clock-on { --cover-size: min(42vw, 27dvh, 330px); }
+  #app.layout-lyrics.no-lyrics { --cover-size: min(58vw, 36dvh, 420px); }
+  #app.layout-duo #infoBlock, #app.layout-lyrics #infoBlock { max-width: 680px; }
+  #app.layout-lyrics #lyricsPanel { width: min(720px, 100%); min-height: 40dvh; }
+  #clockBig .clock-time, #idleView .clock-time, #loadingOverlay .clock-time {
+    font-size: clamp(4rem, 16vw, 8rem);
+  }
+  #app.layout-devices #devicesView { width: min(760px, 100%); }
+}
+
+/* Phones and narrow windows, portrait or landscape. */
+@media (max-width: 680px) {
+  #app:not(.layout-stage) #shell {
+    padding-top: max(var(--safe-top), 8px);
+    padding-right: max(var(--safe-right), 12px);
+    padding-bottom: calc(8px + var(--safe-bottom));
+    padding-left: max(var(--safe-left), 12px);
+  }
+  /* Top bar: five icon tabs plus three actions always on one row. */
+  #topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-bottom: 4px; }
+  .segmented { min-width: 0; gap: 2px; padding: 3px; border-radius: 17px; }
+  .segmented button { flex: 1 1 0; min-width: 0; min-height: 40px; justify-content: center; padding: 7px 4px; gap: 0; }
+  .segmented button span { display: none; }
+  .segmented button svg { width: 17px; height: 17px; flex: none; }
+  .top-actions { gap: 4px; }
+  .icon-btn { width: 36px; height: 36px; min-height: 36px; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  #footer { gap: 8px; padding-top: 8px; font-size: 12.5px; }
+  #deviceLabel { max-width: 100%; padding: 6px 8px; }
+  #syncError { flex: none; }
+
+  /* Player / Testi: one centred column, scrolls vertically only. */
+  #app.layout-duo #main, #app.layout-lyrics #main {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 14px; padding: 8px 0 14px; overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #app.layout-duo #main::-webkit-scrollbar, #app.layout-lyrics #main::-webkit-scrollbar { display: none; }
+  #app.layout-duo #playerCol, #app.layout-lyrics #playerCol {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 12px; width: 100%; max-width: 560px; flex: none; padding: 0 2px;
+  }
+  #app.layout-duo { --cover-size: min(64vw, 31dvh, 330px); }
+  #app.layout-duo.clock-on { --cover-size: min(60vw, 27dvh, 300px); }
+  #app.layout-duo.duo-no-line, #app.layout-duo.duo-no-text { --cover-size: min(70vw, 38dvh, 360px); }
+  #app.layout-lyrics { --cover-size: min(54vw, 27dvh, 300px); }
+  #app.layout-lyrics.clock-on { --cover-size: min(50vw, 24dvh, 270px); }
+  #app.layout-lyrics.no-lyrics { --cover-size: min(64vw, 32dvh, 340px); }
+  #app.layout-lyrics.lyrics-minimal:not(.no-lyrics) { --cover-size: min(62vw, 34dvh, 330px); }
+  #coverWrap { max-width: 100%; }
+  #coverBox { border-radius: 24px; }
+  #app.layout-duo #infoBlock, #app.layout-lyrics #infoBlock {
+    width: 100%; max-width: 100%; padding: 0 4px; text-align: center;
+  }
+  #app.layout-lyrics.lyrics-minimal:not(.no-lyrics) #infoBlock { width: 100%; max-width: 100%; }
+  #clockRowDuo, #clockRowLyrics { justify-content: center; text-align: center; }
+  #clockRowDuo .clock-time, #clockRowLyrics .clock-time { font-size: clamp(1.9rem, 9vw, 2.8rem); }
+  #clockRowDuo .clock-date, #clockRowLyrics .clock-date { font-size: 0.95rem; }
+  /* Long titles wrap to two lines instead of running off the screen
+     (the base nowrap + visible overflow did exactly that). */
+  #trackTitle {
+    font-size: clamp(1.35rem, 6.4vw, 2.1rem); line-height: 1.12;
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  #artistName {
+    font-size: clamp(1rem, 4.4vw, 1.3rem);
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  #contextChip { max-width: 100%; }
+  #duoLyrics { --duo-lyrics-h: 4.8rem; margin-top: 6px; text-align: center; }
+  #duoCurrent { font-size: clamp(1.15rem, 5.2vw, 1.55rem); }
+  #duoNext { font-size: clamp(0.95rem, 4.2vw, 1.1rem); }
+  #progressBlock { width: 100%; margin-top: 12px; }
+  #controls { width: 100%; gap: 2px; padding: 6px 0 8px; }
+  #playBtn { width: 62px; height: 62px; }
+  .ghost-btn.side { width: 48px; height: 48px; }
+  .ghost-btn.small { width: 42px; height: 42px; }
+  #volumeRow { width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; padding-right: 12px; }
+  #volumeSlider { flex: 1 1 0; width: auto; min-width: 0; }
+  #volumePct { width: auto; flex: none; }
+  #volumeDevice { display: none !important; }
+  #upcoming { display: none; }
+
+  /* Synced lyrics panel. */
+  #app.layout-lyrics #lyricsPanel {
+    flex: none; width: 100%; max-width: 560px; min-height: min(42dvh, 430px);
+    align-self: center; overflow: hidden;
+  }
+  #app.layout-lyrics.no-lyrics #lyricsPanel { min-height: 0; height: 0; }
+  #lyricsInner { min-width: 0; }
+  #lyricsStack { padding-left: 16px; padding-right: 16px; }
+  .lyric-line { padding: 8px 10px; margin: 0 -10px; }
+  .lyric-line p { font-size: clamp(1.25rem, 5.6vw, 1.65rem); line-height: 1.3; overflow-wrap: anywhere; }
+  #lyricsPlain { padding: 18px 16px; }
+  #lyricsPlain p { font-size: clamp(1.1rem, 5vw, 1.4rem); }
+  #lyricsInstrumental { padding: 0 16px; font-size: 1.4rem; }
+
+  /* Clock layout. */
+  #app.layout-clock #main {
+    flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: 14px; padding: 6px 0 12px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  }
+  #app.layout-clock #main::-webkit-scrollbar { display: none; }
+  #clockBig { max-width: 100%; text-align: center; }
+  #clockBig .clock-time, #idleView .clock-time, #loadingOverlay .clock-time {
+    font-size: clamp(3.6rem, 19vw, 6.5rem);
+  }
+  #clockBig .clock-date, #idleView .clock-date, #loadingOverlay .clock-date {
+    font-size: clamp(1rem, 4.6vw, 1.3rem); overflow-wrap: anywhere;
+  }
+  #app.layout-clock { --cover-size: min(42vw, 22dvh, 168px); }
+  #app.layout-clock #playerCol {
+    flex-direction: column; align-items: center; text-align: center;
+    width: 100%; max-width: 520px; gap: 12px; padding: 16px 14px; border-radius: 24px;
+  }
+  #app.layout-clock #infoBlock { width: 100%; }
+  #app.layout-clock #controls { justify-content: space-between; }
+  #app.layout-clock #playBtn { width: 56px; height: 56px; }
+
+  /* Idle. */
+  #app.is-idle #main { overflow-y: auto; overflow-x: hidden; }
+  #idleView { width: 100%; max-width: 560px; gap: 16px; padding: 12px 0; }
+  #idleView h2 { font-size: clamp(1.35rem, 6vw, 1.8rem); overflow-wrap: anywhere; }
+  #deviceButtons { width: 100%; max-width: 100%; }
+  .device-btn { max-width: 100%; padding: 11px 16px 11px 13px; font-size: 14px; }
+  .device-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Devices. */
+  #app.layout-devices #devicesView {
+    width: 100%; gap: 12px; padding: 8px 0 calc(14px + var(--safe-bottom));
+    overflow-y: auto; overflow-x: hidden;
+  }
+  .devices-head { gap: 10px; }
+  .devices-head h2 { font-size: clamp(1.7rem, 8vw, 2.3rem); }
+  #devicesNowPlaying { font-size: 0.92rem; }
+  #devicesRefreshBtn { width: 42px; height: 42px; }
+  .device-card { gap: 11px; padding: 13px; border-radius: 20px; }
+  .device-icon { width: 44px; height: 44px; }
+  .device-icon svg { width: 22px; height: 22px; }
+  .device-play { width: 46px; height: 46px; }
+  .device-name { font-size: clamp(1.02rem, 4.8vw, 1.25rem); }
+  .device-meta, .device-card-result { overflow-wrap: anywhere; }
+  #deviceResult { padding: 12px 14px; font-size: 14px; overflow-wrap: anywhere; }
+  .device-empty { padding: 24px 16px; }
+
+  /* Settings sheet: always inside the viewport, tabs scroll if needed. */
+  #app #settings {
+    top: calc(100% + 6px); right: 0;
+    width: min(420px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    max-height: calc(var(--app-height, 100dvh) - 76px - var(--safe-bottom));
+    border-radius: 22px;
+  }
+  .set-tabs { gap: 2px; padding: 8px 8px 6px; overflow-x: auto; scrollbar-width: none; }
+  .set-tabs::-webkit-scrollbar { display: none; }
+  .set-tabs button { flex: 1 0 auto; min-height: 38px; padding: 7px 9px; font-size: 12px; }
+  .set-body { padding: 2px 8px 12px; }
+  .toggle-row { min-height: 48px; padding: 10px 6px; gap: 10px; font-size: 14.5px; }
+  .set-text { min-width: 0; overflow-wrap: anywhere; }
+  .settings-actions { flex-wrap: wrap; }
+  .settings-actions button { flex: 1 1 132px; min-height: 42px; }
+  #app .set-chips .mini-btn { min-height: 38px; padding: 5px 11px; }
+  .sync-big { font-size: 42px; }
+  .sync-steps { gap: 6px; }
+  .sync-steps button { min-height: 48px; font-size: 15px; }
+  .set-ends { gap: 8px; }
+  .set-ends span { min-width: 0; }
+
+  /* Quick sync bar: five controls fit a 320px screen. */
+  #syncBar {
+    width: calc(100vw - 16px); max-width: 520px;
+    bottom: calc(10px + var(--safe-bottom)); gap: 4px; padding: 6px; border-radius: 24px;
+  }
+  #syncBar button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 3px; font-size: 14px; }
+  #syncBar div { flex: 1.25 1 0; min-width: 68px; }
+  #syncBar strong { font-size: 20px; }
+
+  #notice, #fsHint {
+    width: calc(100vw - 24px); max-width: 560px;
+    bottom: calc(14px + var(--safe-bottom)); font-size: 14px;
+  }
+  #notice { width: auto; max-width: calc(100vw - 24px); overflow-wrap: anywhere; }
+
+  /* Setup / loading. */
+  #setupOverlay { overflow-y: auto; overflow-x: hidden; }
+  #setupInner {
+    grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px;
+    padding: max(var(--safe-top), 16px) 14px calc(20px + var(--safe-bottom));
+  }
+  #setupInner h1 { font-size: clamp(2rem, 10vw, 3rem); overflow-wrap: anywhere; }
+  .setup-lead { font-size: 1rem; }
+  .steps { margin-top: 20px; gap: 13px; }
+  .steps li { gap: 11px; }
+  .steps p { font-size: 14px; overflow-wrap: anywhere; }
+  .setup-card { padding: 17px 15px; border-radius: 22px; }
+  .uri-box code { font-size: 12px; padding: 11px; }
+  #clientIdInput { font-size: 16px; /* avoids iOS focus zoom */ }
+  #connectBtn { min-height: 52px; padding: 14px 18px; font-size: 15.5px; }
+  #loadingOverlay { padding: 16px; gap: 16px; overflow: hidden; }
+  .loading-line { flex-wrap: wrap; justify-content: center; text-align: center; font-size: 1rem; }
+}
+
+/* Very narrow phones (320-390px). */
+@media (max-width: 390px) {
+  #app:not(.layout-stage) #shell {
+    padding-right: max(var(--safe-right), 10px);
+    padding-left: max(var(--safe-left), 10px);
+  }
+  .segmented button { min-height: 38px; padding: 6px 2px; }
+  .icon-btn { width: 33px; height: 33px; min-height: 33px; }
+  .top-actions { gap: 3px; }
+  #app.layout-duo { --cover-size: min(66vw, 29dvh, 290px); }
+  #app.layout-duo.clock-on { --cover-size: min(60vw, 25dvh, 270px); }
+  #app.layout-lyrics { --cover-size: min(54vw, 22dvh, 260px); }
+  #app.layout-lyrics.clock-on { --cover-size: min(50vw, 20dvh, 240px); }
+  #trackTitle { font-size: clamp(1.25rem, 6.8vw, 1.8rem); }
+  #playBtn { width: 58px; height: 58px; }
+  .ghost-btn.side { width: 46px; height: 46px; }
+  .ghost-btn.small { width: 40px; height: 40px; }
+  .device-card { gap: 9px; padding: 11px; }
+  .device-icon { width: 40px; height: 40px; }
+  .device-play { width: 42px; height: 42px; }
+  .set-tabs button { padding: 7px 7px; font-size: 11.5px; }
+}
+
+/* Short landscape (phones rotated, small windows): side-by-side player,
+   compact clock, nothing pushed past the bottom edge. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  #app:not(.layout-stage) #shell {
+    padding-top: max(var(--safe-top), 5px);
+    padding-right: max(var(--safe-right), 12px);
+    padding-bottom: calc(5px + var(--safe-bottom));
+    padding-left: max(var(--safe-left), 12px);
+  }
+  #topbar { padding-bottom: 2px; }
+  .segmented button { min-height: 36px; padding: 5px 10px; }
+  .icon-btn { width: 34px; height: 34px; min-height: 34px; }
+  #footer { padding-top: 4px; font-size: 12px; }
+  #upcoming, #contextChipWrap, #volumeRow { display: none !important; }
+
+  #app.layout-duo #main {
+    display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center; gap: clamp(12px, 2.5vw, 24px);
+    overflow: hidden; padding: 0;
+  }
+  #app.layout-duo #playerCol { display: contents; }
+  #app.layout-duo { --cover-size: min(31vw, 64dvh, 230px); }
+  #app.layout-duo.clock-on { --cover-size: min(28vw, 58dvh, 210px); }
+  #app.layout-duo #coverWrap { justify-self: center; }
+  #app.layout-duo #infoBlock { width: 100%; max-width: 620px; justify-self: center; text-align: left; }
+  #clockRowDuo { justify-content: flex-start; }
+  #clockRowDuo .clock-time { font-size: clamp(1.6rem, 6dvh, 2.3rem); }
+  #trackTitle { font-size: clamp(1.15rem, 3.4vw, 1.7rem); }
+  #artistName { font-size: clamp(0.88rem, 2.3vw, 1.08rem); }
+  #duoLyrics { --duo-lyrics-h: 3.9rem; margin-top: 3px; text-align: left; }
+  #duoCurrent { font-size: clamp(1rem, 3.4vw, 1.3rem); }
+  #duoNext { font-size: 0.92rem; }
+  #progressBlock { margin-top: 7px; }
+  #controls { margin-top: 2px; padding: 4px 0 5px; }
+  #playBtn { width: 48px; height: 48px; }
+  .ghost-btn.side { width: 42px; height: 42px; }
+  .ghost-btn.small { width: 36px; height: 36px; }
+
+  #app.layout-lyrics #main {
+    display: flex; flex-direction: row; align-items: stretch;
+    gap: 12px; overflow: hidden; padding: 0;
+  }
+  #app.layout-lyrics #playerCol {
+    display: flex; flex: 0 0 39%; flex-direction: column; align-items: center;
+    justify-content: center; gap: 5px; width: auto; max-width: none; padding: 0;
+  }
+  #app.layout-lyrics { --cover-size: min(22vw, 42dvh, 158px); }
+  #app.layout-lyrics.clock-on { --cover-size: min(19vw, 35dvh, 134px); }
+  #app.layout-lyrics.no-lyrics { --cover-size: min(26vw, 50dvh, 190px); }
+  #app.layout-lyrics #infoBlock { text-align: center; }
+  #clockRowLyrics .clock-time { font-size: clamp(1.35rem, 6dvh, 1.9rem); }
+  #app.layout-lyrics #trackTitle { font-size: clamp(1.02rem, 2.8vw, 1.35rem); }
+  #app.layout-lyrics #lyricsPanel {
+    flex: 1 1 0; width: auto; max-width: none; min-height: 0; align-self: stretch;
+  }
+  .lyric-line p { font-size: clamp(1.05rem, 3.4vw, 1.4rem); }
+
+  /* Clock: time left, now-playing card right. */
+  #app.layout-clock #main {
+    display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center; gap: clamp(12px, 3vw, 28px);
+    overflow: hidden; padding: 0;
+  }
+  #clockBig .clock-time { font-size: clamp(3rem, 15dvh, 5.2rem); }
+  #clockBig .clock-date { font-size: clamp(0.95rem, 4dvh, 1.2rem); }
+  #app.layout-clock { --cover-size: clamp(82px, 25dvh, 122px); }
+  #app.layout-clock #playerCol {
+    flex-direction: row; align-items: center; text-align: left;
+    width: 100%; max-width: 620px; gap: 13px; padding: 13px 15px;
+  }
+  #app.layout-clock #infoBlock { flex: 1; min-width: 0; width: auto; }
+  #app.layout-clock #trackTitle { font-size: clamp(1.05rem, 3vw, 1.4rem); }
+  #app.layout-clock #playBtn { width: 44px; height: 44px; }
+  #app.layout-clock .ghost-btn.side { width: 38px; height: 38px; }
+  #app.layout-clock .ghost-btn.small { width: 32px; height: 32px; }
+
+  #idleView { gap: 10px; padding: 4px 0; }
+  #idleView .clock-time { font-size: clamp(3rem, 16dvh, 5rem); }
+  #app.layout-devices #devicesView { padding-top: 4px; gap: 9px; }
+  .devices-head h2 { font-size: clamp(1.5rem, 7dvh, 2rem); }
+  .device-card { padding: 10px 13px; }
+  .device-icon, .device-play { width: 42px; height: 42px; }
+
+  #app #settings {
+    width: min(460px, calc(100vw - 24px));
+    max-height: calc(var(--app-height, 100dvh) - 60px - var(--safe-bottom));
+  }
+  #setupInner {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: center;
+    gap: clamp(18px, 4vw, 40px);
+    padding: max(var(--safe-top), 10px) 16px calc(12px + var(--safe-bottom));
+  }
+  #setupInner h1 { font-size: clamp(1.7rem, 6dvh, 2.5rem); }
+  .steps { margin-top: 14px; gap: 9px; }
+  .steps p { font-size: 13px; line-height: 1.42; }
+  .setup-card { padding: 15px; }
+  #syncBar { bottom: calc(8px + var(--safe-bottom)); }
+}
+
+/* Long-title safety at every small size, including tablet portrait and
+   landscape phones wider than 680px: wrap to two lines, never run off. */
+@media (max-width: 1100px) {
+  #app:not(.layout-stage) #trackTitle, #app:not(.layout-stage) #artistName {
+    min-width: 0; max-width: 100%;
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  #syncBar { max-width: calc(100vw - 16px); }
+  #app #settings { max-width: calc(100vw - 24px); }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  #clockRowDuo, #clockRowLyrics { justify-content: center; text-align: center; }
+  #app.layout-duo #infoBlock, #app.layout-lyrics #infoBlock { text-align: center; }
+  #controls, #progressBlock { width: 100%; }
+  #volumeRow { max-width: 100%; }
+  #app #settings {
+    width: min(440px, calc(100vw - 36px));
+    max-height: calc(var(--app-height, 100dvh) - 84px - var(--safe-bottom));
+  }
+  #syncBar { width: min(520px, calc(100vw - 24px)); }
+  #setupInner { grid-template-columns: minmax(0, 1fr); align-items: start; }
+}
+
+/* =====================================================================
+   PHONE AS A MONITOR (premium proportional layout)
+   A rotated phone is treated like a small PC/TV monitor, not like a
+   reduced mobile page: the same side-by-side composition, glass,
+   shadows, hierarchy and controls, scaled coherently from the real
+   viewport height. The coarse-pointer arm also catches phones whose
+   browser reports a larger CSS viewport (desktop-site/scaling), which
+   is how the clock could stay stacked and run past the bottom edge.
+   Normal PC/TV (fine pointer, tall viewport) never matches.
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 700px) and (pointer: coarse) and (hover: none),
+       (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  #app:not(.layout-stage) #shell {
+    padding-top: max(var(--safe-top), 5px);
+    padding-right: max(var(--safe-right), 14px);
+    padding-bottom: calc(5px + var(--safe-bottom));
+    padding-left: max(var(--safe-left), 14px);
+  }
+  #topbar { flex: none; padding-bottom: 3px; }
+  .segmented { padding: 3px; border-radius: 999px; }
+  .segmented button { min-height: 34px; padding: 5px 9px; }
+  .segmented button span { display: none; }
+  .segmented button svg { width: 16px; height: 16px; }
+  .icon-btn { width: 34px; height: 34px; min-height: 34px; }
+  #main { flex: 1 1 auto; min-height: 0; }
+  #footer {
+    flex: none; min-height: 24px; padding-top: 4px;
+    font-size: 12px; line-height: 1.25;
+  }
+  #deviceLabel { max-width: min(62vw, 560px); padding: 3px 8px; }
+  #upcoming, #contextChipWrap, #volumeRow { display: none !important; }
+
+  /* Player: cover left, information right, exactly like PC. */
+  #app.layout-duo #main {
+    display: grid; grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    align-items: center; gap: clamp(14px, 3vw, 30px);
+    overflow: hidden; padding: 0;
+  }
+  #app.layout-duo #playerCol { display: contents; }
+  #app.layout-duo,
+  #app.layout-duo.clock-on,
+  #app.layout-duo.duo-no-line,
+  #app.layout-duo.duo-no-text {
+    --cover-size: min(30vw, 56dvh, 220px);
+    --title-size: clamp(1.15rem, 3.4vw, 1.75rem);
+    --artist-size: clamp(0.88rem, 2.2vw, 1.08rem);
+  }
+  #app.layout-duo.duo-no-line, #app.layout-duo.duo-no-text {
+    --cover-size: min(32vw, 62dvh, 238px);
+  }
+  #app.layout-duo #coverWrap { justify-self: center; align-self: center; }
+  #app.layout-duo #infoBlock {
+    width: 100%; max-width: 640px; min-width: 0;
+    justify-self: center; text-align: left;
+  }
+  #clockRowDuo { justify-content: flex-start; margin-bottom: 3px; }
+  #clockRowDuo .clock-time { font-size: clamp(1.45rem, 7dvh, 2.15rem); }
+  #clockRowDuo .clock-date { font-size: 0.92rem; }
+  #duoLyrics { --duo-lyrics-h: clamp(3.2rem, 15dvh, 4rem); margin-top: 3px; text-align: left; }
+  #duoCurrent { font-size: clamp(0.98rem, 3.2vw, 1.28rem); line-height: 1.24; }
+  #duoNext { margin-top: 2px; font-size: 0.9rem; line-height: 1.25; }
+  #progressBlock { margin-top: 7px; }
+  #progressTimes { margin-top: 4px; font-size: 12px; }
+  #controls { margin-top: 1px; padding: 3px 0 4px; }
+  #playBtn { width: 48px; height: 48px; }
+  .ghost-btn.side { width: 42px; height: 42px; }
+  .ghost-btn.small { width: 36px; height: 36px; }
+
+  /* Lyrics: cover/title column left, synced text right. Every cover
+     variant is named explicitly so the desktop lyrics-minimal size
+     cannot win on specificity and push title/artist off the bottom. */
+  #app.layout-lyrics #main {
+    display: flex; flex-direction: row; align-items: stretch;
+    gap: clamp(12px, 2.4vw, 24px); overflow: hidden; padding: 0;
+  }
+  #app.layout-lyrics #playerCol {
+    display: flex; flex: 0 0 38%; flex-direction: column; align-items: center;
+    justify-content: center; gap: clamp(4px, 1.4dvh, 8px);
+    width: auto; max-width: none; min-height: 0; padding: 0;
+  }
+  #app.layout-lyrics,
+  #app.layout-lyrics.clock-on,
+  #app.layout-lyrics.lyrics-minimal:not(.no-lyrics),
+  #app.layout-lyrics.lyrics-minimal.clock-on:not(.no-lyrics) {
+    --cover-size: min(21vw, 38dvh, 150px);
+    --title-size: clamp(1.02rem, 2.8vw, 1.38rem);
+    --artist-size: clamp(0.84rem, 2vw, 1rem);
+  }
+  #app.layout-lyrics.no-lyrics,
+  #app.layout-lyrics.no-lyrics.clock-on {
+    --cover-size: min(27vw, 52dvh, 198px);
+    --title-size: clamp(1.25rem, 3.6vw, 1.9rem);
+    --artist-size: clamp(0.95rem, 2.4vw, 1.2rem);
+  }
+  #app.layout-lyrics #coverWrap { flex: none; }
+  #app.layout-lyrics #infoBlock,
+  #app.layout-lyrics.lyrics-minimal:not(.no-lyrics) #infoBlock {
+    width: 100%; max-width: 100%; min-width: 0; padding: 0 2px; text-align: center;
+  }
+  #clockRowLyrics { justify-content: center; margin-bottom: 2px; }
+  #clockRowLyrics .clock-time { font-size: clamp(1.25rem, 6dvh, 1.8rem); }
+  #clockRowLyrics .clock-date { font-size: 0.88rem; }
+  #app.layout-lyrics #lyricsPanel {
+    flex: 1 1 0; width: auto; max-width: none; min-width: 0; min-height: 0;
+    align-self: stretch; overflow: hidden;
+  }
+  #lyricsInner { min-width: 0; }
+  #lyricsStack { padding-left: clamp(14px, 2.4vw, 26px); padding-right: clamp(14px, 2.4vw, 26px); }
+  .lyric-line { padding: 6px 10px; margin: 0 -10px; }
+  .lyric-line p { font-size: clamp(1.02rem, 3.2vw, 1.38rem); line-height: 1.3; }
+  #lyricsPlain { padding: 14px clamp(14px, 2.4vw, 26px); }
+  #lyricsPlain p { font-size: clamp(1rem, 2.8vw, 1.3rem); }
+
+  /* Clock: time left, premium now-playing card right. */
+  #app.layout-clock #main {
+    display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center; gap: clamp(14px, 3vw, 30px);
+    overflow: hidden; padding: 0;
+  }
+  #clockBig { min-width: 0; max-width: 100%; text-align: center; }
+  #clockBig .clock-time { font-size: clamp(2.7rem, 14dvh, 4.6rem); line-height: 1.04; }
+  #clockBig .clock-date { margin-top: 4px; font-size: clamp(0.92rem, 3.8dvh, 1.15rem); }
+  #app.layout-clock {
+    --cover-size: clamp(72px, 23dvh, 112px);
+    --title-size: clamp(1.02rem, 2.9vw, 1.42rem);
+    --artist-size: clamp(0.84rem, 2vw, 1rem);
+  }
+  #app.layout-clock #playerCol {
+    display: flex; flex-direction: row; align-items: center; text-align: left;
+    width: 100%; max-width: 660px; min-width: 0; justify-self: center;
+    gap: clamp(11px, 2vw, 18px); padding: clamp(11px, 2.8dvh, 16px);
+    border-radius: 24px;
+  }
+  #app.layout-clock #coverWrap { flex: none; }
+  #app.layout-clock #infoBlock { flex: 1 1 auto; min-width: 0; width: auto; }
+  #app.layout-clock #progressBlock { margin-top: 7px; }
+  #app.layout-clock #controls { margin-top: 1px; padding: 3px 0 2px; }
+  #app.layout-clock #playBtn { width: 44px; height: 44px; }
+  #app.layout-clock .ghost-btn.side { width: 38px; height: 38px; }
+  #app.layout-clock .ghost-btn.small { width: 32px; height: 32px; }
+
+  /* Devices/idle/settings keep the same glass language, inside frame. */
+  #app.layout-devices #devicesView { padding-top: 4px; padding-bottom: 8px; gap: 9px; }
+  .devices-head h2 { font-size: clamp(1.45rem, 7dvh, 2rem); }
+  .device-card { padding: 10px 13px; border-radius: 20px; }
+  .device-icon, .device-play { width: 42px; height: 42px; }
+  #idleView { gap: 9px; padding: 4px 0; }
+  #idleView .clock-time { font-size: clamp(2.8rem, 15dvh, 4.8rem); }
+  #idleView .clock-date { font-size: 1rem; }
+  #app #settings {
+    width: min(460px, calc(100vw - 24px));
+    max-height: calc(var(--app-height, 100dvh) - 58px - var(--safe-bottom));
+  }
+}
+
+/* Portrait phone: same premium language, stacked only where the
+   aspect ratio requires it; the footer/device label always reserves
+   its own row instead of sitting on the bottom edge. */
+@media (orientation: portrait) and (max-width: 680px) {
+  #topbar, #footer { flex: none; }
+  #main { flex: 1 1 auto; min-height: 0; }
+  #footer { min-height: 28px; padding-top: 6px; }
+  #app.layout-clock #main { justify-content: center; }
+  #app.layout-clock #playerCol { max-width: 560px; }
+}
+
+/* Quick sync now includes the 0s reset: keep every control tappable. */
+@media (max-width: 520px) {
+  #syncBar { gap: 3px; padding: 5px; }
+  #syncBar button { padding: 0 2px; font-size: 13px; }
+  #syncBar div { min-width: 62px; }
+  #syncBar small { font-size: 9.5px; }
+}
+
+/* =====================================================================
+   IDLE / NOTHING PLAYING
+   The idle state is a real composition, not a tall centred stack that
+   can run past the frame: on a rotated phone it uses the same premium
+   monitor language as Player/Orologio (clock and message left, device
+   choices right), while portrait keeps one centred column. The device
+   area is the only part that scrolls, and only when there are more
+   devices than fit; top bar and footer always keep their own rows.
+   ===================================================================== */
+#app.is-idle:not(.layout-devices) #main { min-height: 0; overflow: hidden; }
+#app.is-idle:not(.layout-devices) #idleView {
+  width: min(1180px, 100%); height: 100%; max-height: 100%; min-height: 0;
+}
+.idle-intro {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-width: 0; min-height: 0;
+}
+#deviceButtons {
+  flex: 0 1 auto; align-content: flex-start;
+  min-height: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.28) transparent;
+  padding: 14px 3px;
+  mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+#deviceButtons::-webkit-scrollbar { width: 4px; }
+#deviceButtons::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255,255,255,0.28); }
+#deviceButtons .primary-pill { margin-inline: auto; }
+
+/* Devices page: heading and result stay put; only the list scrolls. */
+#app.layout-devices #devicesView { overflow: hidden; }
+#app.layout-devices #deviceList {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.28) transparent;
+  padding: 2px 3px 14px;
+}
+#app.layout-devices #deviceList::-webkit-scrollbar { width: 4px; }
+#app.layout-devices #deviceList::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255,255,255,0.28); }
+
+/* Portrait phone / narrow window: centred column, devices scroll inside
+   the remaining height instead of pushing the clock off the top. */
+@media (orientation: portrait) and (max-width: 900px) {
+  #app.is-idle:not(.layout-devices) #main {
+    align-items: center; justify-content: center; overflow: hidden;
+  }
+  #app.is-idle:not(.layout-devices) #idleView {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; width: min(560px, 100%);
+    gap: clamp(12px, 2.4dvh, 20px); padding: 8px 0;
+  }
+  .idle-intro { flex: none; gap: clamp(12px, 2.4dvh, 20px); width: 100%; }
+  #idleView .clock-time { font-size: clamp(3.4rem, 13dvh, 5.6rem); line-height: 1.04; }
+  #idleView .clock-date { margin-top: 5px; font-size: clamp(1rem, 2.4dvh, 1.25rem); }
+  .idle-copy { max-width: 460px; }
+  #idleView h2 { font-size: clamp(1.4rem, 3.4dvh, 1.9rem); }
+  #idleView .idle-sub { line-height: 1.45; }
+  #deviceButtons {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start; gap: 9px; width: 100%; max-width: 560px; flex: 0 1 auto;
+  }
+  #deviceButtons .device-btn {
+    width: 100%; min-width: 0; min-height: 50px;
+    justify-content: flex-start; padding: 10px 14px 10px 12px;
+  }
+  #deviceButtons .device-btn > span:first-of-type {
+    flex: 1 1 auto; min-width: 0; text-align: left;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #deviceButtons .device-btn svg { flex: none; }
+  #deviceButtons .primary-pill { grid-column: 1 / -1; justify-self: center; }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  #deviceButtons { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Rotated phone as a small premium monitor: clock/message left,
+   device grid right, footer reserved below. */
+@media (orientation: landscape) and (max-height: 700px) and (pointer: coarse) and (hover: none),
+       (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  #app.is-idle:not(.layout-devices) #main { align-items: stretch; justify-content: center; overflow: hidden; }
+  #app.is-idle:not(.layout-devices) #idleView { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); align-items: center; column-gap: clamp(16px, 3vw, 34px); gap: 0 clamp(16px, 3vw, 34px); padding: clamp(4px, 1.6dvh, 12px) 2px; text-align: center; }
+  .idle-intro { align-self: center; justify-self: center; width: 100%; max-width: 430px; gap: clamp(10px, 2.6dvh, 18px); }
+  #idleView .clock-time { font-size: clamp(3rem, 17dvh, 5.2rem); line-height: 1.04; white-space: nowrap; }
+  #idleView .clock-date { margin-top: 4px; font-size: clamp(0.92rem, 3.6dvh, 1.15rem); line-height: 1.25; overflow-wrap: anywhere; }
+  .idle-copy { max-width: 400px; }
+  #idleView h2 { font-size: clamp(1.28rem, 5dvh, 1.75rem); line-height: 1.12; }
+  #idleView .idle-sub { margin-top: 5px; font-size: clamp(0.86rem, 3.2dvh, 0.98rem); line-height: 1.4; }
+  #deviceButtons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-self: center; justify-self: stretch; height: fit-content; gap: 9px; width: 100%; max-width: none; max-height: 100%; }
+  #deviceButtons .device-btn { width: 100%; min-width: 0; min-height: clamp(44px, 13dvh, 52px); justify-content: flex-start; gap: 8px; padding: 9px 13px 9px 11px; font-size: clamp(0.82rem, 3.6dvh, 0.95rem); }
+  #deviceButtons .device-btn > span:first-of-type { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #deviceButtons .device-btn svg { flex: none; width: 18px; height: 18px; }
+  #deviceButtons .device-btn .play-mini { width: 14px; height: 14px; }
+  #deviceButtons .primary-pill { grid-column: 1 / -1; justify-self: center; }
+  #footer { flex: none; }
+}
+/* Same composition when the phone profile is known, even if a scaled
+   or desktop-site viewport reports a taller CSS height. */
+@media (orientation: landscape) {
+  html[data-device="phone"] #app.is-idle:not(.layout-devices) #main { align-items: stretch; justify-content: center; overflow: hidden; }
+  html[data-device="phone"] #app.is-idle:not(.layout-devices) #idleView { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); align-items: center; column-gap: clamp(16px, 3vw, 34px); gap: 0 clamp(16px, 3vw, 34px); padding: clamp(4px, 1.6dvh, 12px) 2px; text-align: center; }
+  html[data-device="phone"] .idle-intro { align-self: center; justify-self: center; width: 100%; max-width: 430px; gap: clamp(10px, 2.6dvh, 18px); }
+  html[data-device="phone"] #idleView .clock-time { font-size: clamp(3rem, 17dvh, 5.2rem); line-height: 1.04; white-space: nowrap; }
+  html[data-device="phone"] #idleView .clock-date { margin-top: 4px; font-size: clamp(0.92rem, 3.6dvh, 1.15rem); line-height: 1.25; overflow-wrap: anywhere; }
+  html[data-device="phone"] .idle-copy { max-width: 400px; }
+  html[data-device="phone"] #idleView h2 { font-size: clamp(1.28rem, 5dvh, 1.75rem); line-height: 1.12; }
+  html[data-device="phone"] #idleView .idle-sub { margin-top: 5px; font-size: clamp(0.86rem, 3.2dvh, 0.98rem); line-height: 1.4; }
+  html[data-device="phone"] #deviceButtons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-self: center; justify-self: stretch; height: fit-content; gap: 9px; width: 100%; max-width: none; max-height: 100%; }
+  html[data-device="phone"] #deviceButtons .device-btn { width: 100%; min-width: 0; min-height: clamp(44px, 13dvh, 52px); justify-content: flex-start; gap: 8px; padding: 9px 13px 9px 11px; font-size: clamp(0.82rem, 3.6dvh, 0.95rem); }
+  html[data-device="phone"] #deviceButtons .device-btn > span:first-of-type { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-device="phone"] #deviceButtons .device-btn svg { flex: none; width: 18px; height: 18px; }
+  html[data-device="phone"] #deviceButtons .device-btn .play-mini { width: 14px; height: 14px; }
+  html[data-device="phone"] #deviceButtons .primary-pill { grid-column: 1 / -1; justify-self: center; }
+  html[data-device="phone"] #footer { flex: none; }
+}
+
+/* Small-screen containment: the right action group can never leave the
+   frame, device labels stay inside their pill/card, tabs never wrap. */
+.set-tabs { flex-wrap: nowrap; }
+.set-tabs button { white-space: nowrap; flex: 1 1 0; min-width: 0; }
+.device-btn, .device-card { box-sizing: border-box; max-width: 100%; min-width: 0; overflow: hidden; }
+.device-btn > span:first-of-type, .device-main { min-width: 0; overflow: hidden; }
+.device-btn > span:first-of-type {
+  flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.device-btn svg, .device-btn .mini-badge, .device-icon, .device-play, .device-badge { flex: none; }
+.device-name-row { flex-wrap: nowrap; min-width: 0; }
+.device-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.device-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-card-result { overflow-wrap: anywhere; }
+.pl-gigante .pl-w, .st-lift { transform-origin: 50% 50%; }
+@media (max-width: 900px), (pointer: coarse) and (hover: none) {
+  #shell {
+    box-sizing: border-box; width: 100%; max-width: 100vw; overflow-x: clip;
+    padding-left: max(var(--safe-left), 10px);
+    padding-right: max(var(--safe-right), 10px);
+  }
+  #topbar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; width: 100%; max-width: 100%; min-width: 0;
+    gap: clamp(4px, 1.5vw, 8px); box-sizing: border-box;
+  }
+  #app.ambient #topbar { transform: none; }
+  .segmented { min-width: 0; max-width: 100%; overflow: hidden; }
+  .segmented button {
+    flex: 1 1 0; min-width: 0; justify-content: center;
+    padding-inline: clamp(5px, 1.6vw, 12px);
+  }
+  .segmented button span {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .top-actions { flex: none; min-width: 0; gap: clamp(3px, 1vw, 6px); }
+  .top-actions .icon-btn {
+    flex: none; width: clamp(34px, 9vw, 40px); height: clamp(34px, 9vw, 40px);
+    min-width: clamp(34px, 9vw, 40px); min-height: clamp(34px, 9vw, 40px);
+  }
+}
+@media (max-width: 620px) {
+  .segmented button span { display: none; }
+  .segmented button { min-height: 40px; }
+}
+@media (orientation: landscape) and (max-height: 700px) and (pointer: coarse) {
+  .segmented button { min-height: 38px; }
+  .top-actions .icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+  #app.layout-devices .device-card { padding: 9px 12px; gap: 10px; }
+  #app.layout-devices .device-name { font-size: clamp(0.95rem, 3.4dvh, 1.12rem); }
+}
+
+/* =====================================================================
+   DEVICES PAGE CONTAINMENT
+   Device rows are scroll content, never flex items that may shrink
+   below their own text and circles. Every label keeps visible inner
+   padding inside its oval/card, including the active badge and the
+   footer device label.
+   ===================================================================== */
+#app.layout-devices .device-card {
+  flex: 0 0 auto; min-height: 84px; align-items: center;
+}
+#app.layout-devices .device-main { padding-block: 2px; }
+#app.layout-devices .device-name-row { align-items: center; line-height: 1.25; }
+#app.layout-devices .device-name { line-height: 1.25; padding-block: 1px; }
+#app.layout-devices .device-badge {
+  line-height: 1.2; padding: 3px 9px; white-space: nowrap;
+}
+#app.layout-devices .device-meta { line-height: 1.3; padding-bottom: 1px; }
+#app.layout-devices .device-icon,
+#app.layout-devices .device-play { align-self: center; }
+.segmented button { line-height: 1.2; }
+#footer #deviceLabel {
+  min-height: 26px; align-items: center; line-height: 1.25; padding: 4px 9px;
+}
+#footer #deviceName { line-height: 1.25; padding-block: 1px; }
+
+/* Portrait phone: one column, rows tall enough for two text lines. */
+@media (orientation: portrait) and (max-width: 680px) {
+  #app.layout-devices #devicesView {
+    width: 100%; gap: 10px; padding: 6px 0 8px; overflow: hidden;
+  }
+  #app.layout-devices .devices-head { align-items: center; gap: 12px; }
+  #app.layout-devices .devices-head h2 {
+    font-size: clamp(1.65rem, 7.5vw, 2.1rem); line-height: 1.12; padding-block: 2px;
+  }
+  #app.layout-devices #devicesNowPlaying {
+    margin-top: 3px; font-size: 0.92rem; line-height: 1.3; padding-block: 1px;
+  }
+  #app.layout-devices #devicesRefreshBtn { width: 42px; height: 42px; }
+  #app.layout-devices #deviceList {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 3px 3px 16px;
+    mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%);
+  }
+  #app.layout-devices .device-card {
+    min-height: 72px; gap: 12px; padding: 12px 14px; border-radius: 22px;
+  }
+  #app.layout-devices .device-icon,
+  #app.layout-devices .device-play { width: 46px; height: 46px; }
+  #app.layout-devices .device-name { font-size: clamp(1rem, 4.6vw, 1.18rem); }
+  #app.layout-devices .device-meta { margin-top: 2px; font-size: 13px; }
+}
+
+/* Rotated phone as a monitor: compact top bar (the segmented control
+   keeps its natural PC-like width instead of stretching across the
+   frame), compact heading, and two device columns when the width
+   allows. Text sits inside the card with real padding on every side. */
+@media (orientation: landscape) and (max-height: 700px) and (pointer: coarse) and (hover: none),
+       (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  #topbar { grid-template-columns: auto auto; justify-content: space-between; }
+  .segmented { width: auto; flex: none; justify-self: start; padding: 3px; }
+  .segmented button {
+    flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 36px;
+    padding: 6px 0; justify-content: center;
+  }
+  .segmented button span { display: none; }
+  .top-actions { justify-self: end; }
+  .top-actions .icon-btn {
+    width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  }
+  #footer { min-height: 28px; padding-top: 3px; padding-bottom: 1px; }
+
+  #app.layout-devices #devicesView {
+    width: min(1180px, 100%); gap: 8px; padding: 2px 0 6px; overflow: hidden;
+  }
+  #app.layout-devices .devices-head { align-items: center; gap: 12px; min-height: 44px; }
+  #app.layout-devices .devices-title {
+    display: flex; align-items: baseline; gap: 14px; min-width: 0;
+  }
+  #app.layout-devices .devices-head h2 {
+    flex: none; font-size: clamp(1.35rem, 6dvh, 1.7rem);
+    line-height: 1.12; padding-block: 2px;
+  }
+  #app.layout-devices #devicesNowPlaying {
+    flex: 1 1 auto; min-width: 0; margin: 0;
+    font-size: clamp(0.85rem, 3.4dvh, 0.98rem); line-height: 1.3; padding-block: 2px;
+  }
+  #app.layout-devices #devicesRefreshBtn { width: 38px; height: 38px; }
+  #app.layout-devices #devicesRefreshBtn svg { width: 17px; height: 17px; }
+  #app.layout-devices #deviceList {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start; gap: 8px; padding: 3px 3px 16px;
+    mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%);
+  }
+  #app.layout-devices .device-card {
+    min-height: 64px; gap: 10px; padding: 10px 12px; border-radius: 20px;
+  }
+  #app.layout-devices .device-icon,
+  #app.layout-devices .device-play { width: 40px; height: 40px; }
+  #app.layout-devices .device-icon svg { width: 21px; height: 21px; }
+  #app.layout-devices .device-play svg { width: 17px; height: 17px; }
+  #app.layout-devices .device-name {
+    font-size: clamp(0.92rem, 3.8dvh, 1.05rem); line-height: 1.25;
+  }
+  #app.layout-devices .device-badge { font-size: 11px; padding: 3px 8px; }
+  #app.layout-devices .device-meta {
+    margin-top: 2px; font-size: clamp(0.76rem, 3.2dvh, 0.85rem); line-height: 1.3;
+  }
+  #app.layout-devices #deviceResult {
+    padding: 9px 13px; font-size: 13.5px; line-height: 1.35;
+  }
+}
+/* Narrow rotated phones keep one readable column. */
+@media (orientation: landscape) and (max-width: 699px) and (pointer: coarse),
+       (orientation: landscape) and (max-width: 699px) and (max-height: 520px) {
+  #app.layout-devices #deviceList { grid-template-columns: minmax(0, 1fr); }
+  .segmented button { flex-basis: 40px; width: 40px; min-width: 40px; }
+}
+/* Known phone profile, even with a scaled/desktop-site viewport. */
+@media (orientation: landscape) {
+  html[data-device="phone"] #topbar {
+    grid-template-columns: auto auto; justify-content: space-between;
+  }
+  html[data-device="phone"] .segmented { width: auto; flex: none; justify-self: start; }
+  html[data-device="phone"] .segmented button {
+    flex: 0 0 44px; width: 44px; min-width: 44px; padding-inline: 0;
+  }
+  html[data-device="phone"] .segmented button span { display: none; }
+  html[data-device="phone"] #app.layout-devices .device-card { min-height: 64px; }
+}
+
+/* Coherent minimal volume pill: controls, track and percentage share one baseline. */
+#volumeRow { gap: 6px; padding: 3px 12px 3px 4px; }
+#volumeRow .vol-btn { width: 32px; height: 32px; }
+#volumeRow .vol-btn svg { width: 18px; height: 18px; }
+#volumeSlider { width: 168px; height: 40px; min-height: 40px; }
+#volumePct { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }

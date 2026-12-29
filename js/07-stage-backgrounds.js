@@ -9,46 +9,64 @@
       var again = scenes.layers.filter(function (l) { return l.name === name; })[0];
       if (again) { scenes.layers.splice(scenes.layers.indexOf(again), 1); again.goal = strength; scenes.layers.push(again); }
       else scenes.layers.push({ name: name, a: 0, goal: strength });
-      while (scenes.layers.length > 3 && scenes.layers[0].a < 0.05) scenes.layers.shift();
+      while (scenes.layers.length > 2) {
+        var oldest = scenes.layers[0];
+        oldest.goal = 0;
+        oldest.dissolve = 3; /* crossfade stays, third fullscreen scene leaves fast */
+        if (oldest.a >= 0.01) break;
+        scenes.layers.shift();
+      }
     }
     /* numeri stabili tra 0 e 1: ogni elemento ha sempre lo stesso posto */
-    function sr(i, k) { var v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
+    /* Stable pseudo-random in [0,1). The same (i,k) pairs are asked
+       for every frame by every scene, so integer pairs are memoised
+       in a flat table: identical values, no repeated sine hash per
+       particle per frame. Out-of-range pairs compute directly. */
+    var srCache = null;
+    function sr(i, k) {
+      if (i >= 0 && i < 1024 && k >= 0 && k < 256 && i === (i | 0) && k === (k | 0)) {
+        if (!srCache) { srCache = new Float64Array(1024 * 256); srCache.fill(NaN); }
+        var at = i * 256 + k, hit = srCache[at];
+        if (hit === hit) return hit;
+        var v0 = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+        return (srCache[at] = v0 - Math.floor(v0));
+      }
+      var v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v);
+    }
     function frac(v) { return v - Math.floor(v); }
     var sceneSprites = {};
-    /* Automatic quality: when the computer cannot keep up, fewer particles and
-       smaller canvases; it climbs back after a long smooth stretch. */
-    var quality = { level: 0, q: 1, ema: 16.7, slow: 0, fast: 0, drops: 0 };
-    function qualitySet(level) {
-      quality.level = level; quality.q = [1, 0.7, 0.45][level];
-      quality.slow = quality.fast = 0; quality.ema = 18;
-      appEl.classList.toggle("stage-lite", level > 0);
-      appEl.classList.toggle("stage-lite2", level === 2);
-    }
-    function qualityStep(ms) {
-      if (ms <= 0 || ms > 250 || document.hidden) return; /* a tab switch says nothing */
-      quality.ema += (ms - quality.ema) * 0.06;
-      quality.slow = quality.ema > 23 ? quality.slow + ms : 0;
-      quality.fast = quality.ema < 18.5 ? quality.fast + ms : 0;
-      if (quality.slow > 900 && quality.level < 2) { quality.drops++; qualitySet(quality.level + 1); }
-      else if (quality.fast > 15000 * (1 + quality.drops) && quality.level > 0) qualitySet(quality.level - 1);
-    }
+    /* Full visual fidelity: no adaptive quality mode, no automatic class
+       that pauses backgrounds, and no dynamic reduction of effects. */
+    var quality = { level: 0, q: 1 };
     function sceneGlow(ctx, x, y, rx, ry, rgb, alpha) {
-      var s = sceneSprites[rgb];
+      if (!(alpha > 0.003) || !(rx > 0) || !(ry > 0)) return; /* invisible: no draw at all */
+      /* tiny glows sample a 32 px sprite instead of stretching the
+         128 px one down: same falloff, far less texture traffic */
+      var size = rx <= 10 && ry <= 10 ? 32 : 128;
+      var key = size === 32 ? rgb + "|s" : rgb;
+      var s = sceneSprites[key];
       if (!s) {
-        s = sceneSprites[rgb] = document.createElement("canvas");
-        s.width = s.height = 128;
-        var g = s.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-        gr.addColorStop(0, "rgba(" + rgb + ",1)"); gr.addColorStop(0.4, "rgba(" + rgb + ",0.45)"); gr.addColorStop(1, "rgba(" + rgb + ",0)");
-        g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+        s = sceneSprites[key] = document.createElement("canvas");
+        s.width = s.height = size;
+        var half = size / 2;
+        var g = s.getContext("2d"), gr = g.createRadialGradient(half, half, 0, half, half, half);
+        [[0,0.9],[0.32,0.42],[0.58,0.14],[0.78,0.025],[1,0]].forEach(function (s) { gr.addColorStop(s[0], "rgba(" + rgb + "," + s[1] + ")"); }); /* smooth falloff: no visible rim */
+        g.fillStyle = gr; g.fillRect(0, 0, size, size);
       }
       var base = ctx.globalAlpha;
       ctx.globalAlpha = base * alpha;
       ctx.drawImage(s, x - rx, y - ry, rx * 2, ry * 2);
       ctx.globalAlpha = base;
     }
+    var washCache = {};
     function wash(ctx, w, h, rgb, top, bottom) {
-      var g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "rgba(" + rgb + "," + top + ")"); g.addColorStop(1, "rgba(" + rgb + "," + bottom + ")");
+      /* Same gradient every frame: build once per colour/height pair. */
+      var key = rgb + "|" + top + "|" + bottom + "|" + h, g = washCache[key];
+      if (!g) {
+        if (Object.keys(washCache).length > 40) washCache = {};
+        g = washCache[key] = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "rgba(" + rgb + "," + top + ")"); g.addColorStop(1, "rgba(" + rgb + "," + bottom + ")");
+      }
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     }
     function heartPath(ctx, x, y, s) {
@@ -60,9 +78,9 @@
     function sceneDrift(n, t, w, h, speed, up, draw) {
       n = Math.ceil(n * quality.q);
       for (var i = 0; i < n; i++) {
-        var z = 0.4 + sr(i, 1) * 0.6, q = frac(sr(i, 2) + t * speed * z);
+        var z = 0.4 + sr(i, 1) * 0.6, q = frac(sr(i, 2) + t * speed * z + Math.sin(t * 0.5 + i) * 0.01);
         var y = (up ? 1.08 - q * 1.16 : -0.08 + q * 1.16) * h;
-        draw(i, sr(i, 3) * w + Math.sin(t * (0.3 + sr(i, 4) * 0.4) + i) * w * 0.018, y, z, Math.min(1, q * 7, (1 - q) * 7));
+        draw(i, sr(i, 3) * w + Math.sin(t * (0.3 + sr(i, 4) * 0.4) + i) * w * 0.018, y, z, smooth(Math.min(1, q * 7, (1 - q) * 7)));
       }
     }
     function swell(ctx, w, h, t, rgb, base, amp, len, speed, alpha) {
@@ -154,13 +172,6 @@
       sole: function (c, w, h, t) {
         wash(c, w, h, "255,140,60", 0.02, 0.24);
         var x = w / 2, y = h * (0.9 + Math.sin(t * 0.15) * 0.02), len = Math.max(w, h);
-        c.save(); c.translate(x, y); c.rotate(t * 0.035);
-        for (var i = 0; i < 16; i++) {
-          c.rotate(6.283 / 16);
-          c.fillStyle = "rgba(255,200,110," + (0.045 + 0.025 * Math.sin(t * 0.7 + i * 1.7)) + ")";
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(len, -len * 0.06); c.lineTo(len, len * 0.06); c.fill();
-        }
-        c.restore();
         sceneGlow(c, x, y, h * 0.75, h * 0.6, "255,170,70", 0.55);
         sceneGlow(c, x, y, h * 0.26, h * 0.26, "255,240,190", 0.85);
       },
@@ -301,11 +312,16 @@
       },
       vuoto: function (c, w, h, t) {
         var x = w * (0.5 + Math.sin(t * 0.13) * 0.12);
-        var g = c.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "rgba(190,200,220,0.2)"); g.addColorStop(1, "rgba(190,200,220,0)");
-        c.fillStyle = g; c.beginPath(); c.moveTo(w * 0.47, 0); c.lineTo(w * 0.53, 0); c.lineTo(x + w * 0.22, h); c.lineTo(x - w * 0.22, h); c.fill();
+        if (!scenes._coneGrad || scenes._coneH !== h) {
+          scenes._coneH = h;
+          scenes._coneGrad = c.createLinearGradient(0, 0, 0, h);
+          scenes._coneGrad.addColorStop(0, "rgba(190,200,220,0.2)"); scenes._coneGrad.addColorStop(1, "rgba(190,200,220,0)");
+        }
+        c.fillStyle = scenes._coneGrad; c.beginPath(); c.moveTo(w * 0.47, 0); c.lineTo(w * 0.53, 0); c.lineTo(x + w * 0.22, h); c.lineTo(x - w * 0.22, h); c.fill();
         sceneGlow(c, x, h * 0.92, w * 0.25, h * 0.09, "190,200,225", 0.2);
-        sceneDrift(45, t, w, h, 0.012, true, function (i, px, y, z, f) { c.fillStyle = "rgba(220,228,245," + (0.35 * f * z) + ")"; c.beginPath(); c.arc(px, y, z * 1.8, 0, 6.283); c.fill(); });
+        var baseA = c.globalAlpha; c.fillStyle = "rgb(220,228,245)";
+        sceneDrift(45, t, w, h, 0.012, true, function (i, px, y, z, f) { c.globalAlpha = baseA * 0.35 * f * z; c.beginPath(); c.arc(px, y, z * 1.8, 0, 6.283); c.fill(); });
+        c.globalAlpha = baseA;
       },
       ricordo: function (c, w, h, t) {
         wash(c, w, h, "150,105,60", 0.24, 0.12);
@@ -510,33 +526,38 @@
         push[k] = (push[k] + j) * decay;
       });
     }
+    var sceneCanvas = null, sceneCtx = null;
     function sceneDraw(dt, playing) {
-      var canvas = $("stageScene");
+      var canvas = sceneCanvas || (sceneCanvas = $("stageScene"));
       if (!canvas) return;
-      var w = canvas.clientWidth, h = canvas.clientHeight, res = Math.min(1, [1366, 1100, 860][quality.level] / (w || 1));
+      if (!canvas._w || (canvas._n = (canvas._n || 0) + 1) > 120) { canvas._n = 0; canvas._w = canvas.clientWidth; canvas._h = canvas.clientHeight; }
+      var w = canvas._w, h = canvas._h, res = Math.min(1, 1280 / (w || 1));
       if (canvas.width !== Math.round(w * res) || canvas.height !== Math.round(h * res)) { canvas.width = Math.round(w * res); canvas.height = Math.round(h * res); }
-      var c = canvas.getContext("2d");
+      var c = sceneCtx || (sceneCtx = canvas.getContext("2d"));
       c.setTransform(res, 0, 0, res, 0, 0);
       c.clearRect(0, 0, w, h);
-      if (reducedMotionQuery.matches || !settings.stageReactive) return;
+      if (reducedMotionQuery.matches) return;
+      if (!settings.stageReactive) scenes.layers.forEach(function (l) { l.goal = 0; }); /* fade out, never clear in one frame */
       /* in pausa rallenta fino a un respiro lento, poi riparte piano */
       scenes.speed += ((playing ? 1 : 0.18) - scenes.speed) * (1 - Math.exp(-dt * 2.5));
       var arc = stage.arc == null ? 0.55 : stage.arc;
       /* ritornello: la scena si accende e accelera; pausa strumentale: si abbassa */
       scenes.lift += ((scenes.chorus ? 1 : scenes.quiet ? -0.6 : 0) - scenes.lift) * (1 - Math.exp(-dt * 1.2));
       scenes.t += dt * scenes.speed * (settings.stageStyle === "calma" ? 0.65 : 0.8 + arc * 0.4) * (1 + scenes.lift * 0.35);
-      /* the scene swells when a bridge of light reaches the words */
+      /* the scene swells when a trail of light reaches the words */
       var soften = 1 - Math.exp(-dt * 7);
       scenes.kickB += (scenes.kickGoal - scenes.kickB) * soften;
       scenes.kick += (scenes.kickB - scenes.kick) * soften;
       scenes.kickGoal *= Math.exp(-dt * 2.6);
       pushStep(dt);
-      scenes.layers = scenes.layers.filter(function (l) {
+      var layerWrite = 0;
+      var fadeK = 1 - Math.exp(-dt * 2.4);
+      for (var layerRead = 0; layerRead < scenes.layers.length; layerRead++) { var l = scenes.layers[layerRead];
         /* two stages: the fade starts softly as well as ending softly */
-        var k = 1 - Math.exp(-dt * 2.4);
+        var k = l.dissolve ? 1 - Math.exp(-dt * 2.4 * l.dissolve) : fadeK;
         l.b = (l.b || 0) + (l.goal - (l.b || 0)) * k;
         l.a += (l.b - l.a) * k;
-        if (!l.goal && l.a < 0.01) return false;
+        if (!l.goal && l.a < 0.01) continue; /* invisible: safe to drop */
         c.save();
         /* a new scene settles in from slightly closer, the old one drifts past */
         /* the zoom has its own easing: tying it to the alpha made it jump
@@ -553,8 +574,9 @@
         /* sceneGlow e le forme usano il proprio alfa sopra quello del livello */
         SCENE_DRAW[l.name](c, w, h, scenes.t);
         c.restore();
-        return true;
-      });
+        scenes.layers[layerWrite++] = l;
+      }
+      scenes.layers.length = layerWrite;
       if (playing && settings.stageReactive) worldTick(dt);
       plusDepth(c, w, h, scenes.t);
       if (scenes.lift > 0.02 && scenes.layers.length) {
@@ -569,13 +591,15 @@
     }
     function sceneActive() { return scenes.layers.some(function (l) { return l.goal > 0; }); }
 
-    function stageShow(text, spanMs, intro) {
-      try { return stageShowInner(text, spanMs, intro); }
+    function stageShow(text, spanMs, intro, animateIn) {
+      try { return stageShowInner(text, spanMs, intro, animateIn); }
       catch (err) {
         var holder = $("stageText");
         holder.innerHTML = "";
         var plain = document.createElement("div");
-        plain.className = "stage-line";
+        plain.className = "st-line"; /* centred flex line, not an unstyled block at the left */
+        plain.style.fontSize = Math.min(innerWidth * 0.07, innerHeight * 0.11) + "px";
+        if (window.console) console.warn("stageShow fallback", err);
         plain.textContent = text;
         holder.appendChild(plain);
         stage.line = plain; stage.words = []; stage.span = spanMs; stage.born = displayProgressMs();
@@ -594,31 +618,204 @@
       });
       return best;
     }
-    function stageShowInner(text, spanMs, intro) {
+
+    function dampTurnFrame(frame, k) {
+      if (!frame || k >= 1) return Object.assign({}, frame);
+      var out = Object.assign({}, frame);
+      if (out.translate) out.translate = out.translate.split(" ").map(function (part) {
+        var m = /^(-?[\d.]+)(.*)$/.exec(part);
+        return m ? (parseFloat(m[1]) * k).toFixed(3).replace(/\.?0+$/, "") + m[2] : part;
+      }).join(" ");
+      if (out.scale) out.scale = String(1 + (parseFloat(out.scale) - 1) * k);
+      if (out.rotate) out.rotate = out.rotate.replace(/(-?[\d.]+)deg/, function (_, n) {
+        return (parseFloat(n) * k).toFixed(3).replace(/\.?0+$/, "") + "deg";
+      });
+      /* A damped turn never carries a mask: clip-path on the container
+         clips the hero word, the focus glow and emoji, and its removal
+         at the end of the entrance pops them back. */
+      return out;
+    }
+    function dampTurn(turn, k) {
+      var out = Object.assign({}, turn);
+      out.in = dampTurnFrame(turn.in, k); out.out = dampTurnFrame(turn.out, k);
+      if (turn.midIn) out.midIn = dampTurnFrame(turn.midIn, k);
+      if (turn.midOut) out.midOut = dampTurnFrame(turn.midOut, k);
+      return out;
+    }
+    /* Reference easing curves, solved so sampled mid-pose turns keep
+       exactly the v1.2.0 velocity profile instead of restarting the
+       easing at the mid keyframe (the velocity kink that read as a
+       scattino halfway through diagonal/orbit/wave turns). */
+    function bezierEase(x1, y1, x2, y2) {
+      return function (x) {
+        var t = x;
+        for (var i = 0; i < 6; i++) {
+          var u = 1 - t, px = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t - x;
+          var dx = 3 * u * u * x1 + 6 * u * t * (x2 - x1) + 3 * t * t * (1 - x2);
+          if (!dx) break;
+          t -= px / dx;
+        }
+        var v = 1 - t;
+        return 3 * v * v * t * y1 + 3 * v * t * t * y2 + t * t * t;
+      };
+    }
+    var turnEaseIn = bezierEase(0.32, 0.72, 0, 1);   /* reference entrance */
+    var turnEaseOut = bezierEase(0.4, 0, 0.2, 1);    /* reference exit */
+    function parsePose(frame) {
+      var parts = String(frame.translate || "0 0 0").split(" ");
+      function num(part) {
+        var m = /^(-?[\d.]+)(.*)$/.exec(part || "0");
+        return m ? { v: parseFloat(m[1]), u: m[2] || "" } : { v: 0, u: "" };
+      }
+      var x = num(parts[0]), y = num(parts[1]), z = num(parts[2]);
+      var rot = /(-?[\d.]+)deg/.exec(frame.rotate || "");
+      return { x: x.v, xu: x.u, y: y.v, yu: y.u, z: z.v, zu: z.u,
+        s: frame.scale ? parseFloat(frame.scale) : 1, r: rot ? parseFloat(rot[1]) : 0,
+        off: frame.offset };
+    }
+    var POSE_REST = { x: 0, xu: "", y: 0, yu: "", z: 0, zu: "", s: 1, r: 0 };
+    /* Catmull-Rom through start/mid/end poses: velocity is continuous
+       through the mid pose, no per-segment easing restart. */
+    function poseThrough(from, mid, to, p) {
+      var pts = [{ p: from, at: 0 }, { p: mid, at: mid.off == null ? 0.5 : mid.off }, { p: to, at: 1 }];
+      var i = p <= pts[1].at ? 0 : 1;
+      var p1 = pts[i], p2 = pts[i + 1];
+      var p0 = pts[Math.max(0, i - 1)], p3 = pts[Math.min(2, i + 2)];
+      var span = Math.max(0.0001, p2.at - p1.at), t = clamp((p - p1.at) / span, 0, 1), t2 = t * t, t3 = t2 * t;
+      var out = { xu: from.xu || to.xu, yu: from.yu || to.yu, zu: from.zu || to.zu };
+      ["x", "y", "z", "s", "r"].forEach(function (key) {
+        var m1 = (p2.p[key] - p0.p[key]) * span / Math.max(0.0001, p2.at - p0.at);
+        var m2 = (p3.p[key] - p1.p[key]) * span / Math.max(0.0001, p3.at - p1.at);
+        out[key] = (2 * t3 - 3 * t2 + 1) * p1.p[key] + (t3 - 2 * t2 + t) * m1 +
+          (-2 * t3 + 3 * t2) * p2.p[key] + (t3 - t2) * m2;
+      });
+      return out;
+    }
+    function poseFrame(pose) {
+      return { translate: pose.x.toFixed(3) + pose.xu + " " + pose.y.toFixed(3) + pose.yu + " " + pose.z.toFixed(3) + pose.zu,
+        scale: pose.s.toFixed(4), rotate: "0 0 1 " + pose.r.toFixed(3) + "deg" };
+    }
+    /* Entrance: exact reference two-frame form (blur 8px -> 0, one
+       easing) unless the turn has a mid pose, which is sampled on the
+       same reference easing and the same blur envelope. No clip-path
+       in the resting frame except for mask turns themselves. */
+    function turnEntranceFrames(turn) {
+      if (!turn.midIn) {
+        var first = Object.assign({ opacity: turn.family === "maschera" ? 0.18 : 0,
+          filter: "blur(8px)" }, turn.in);
+        var rest = { opacity: 1, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" };
+        return [first, rest];
+      }
+      var from = parsePose(turn.in), mid = parsePose(turn.midIn), frames = [];
+      for (var i = 0; i <= 24; i++) {
+        var u = i / 24, pr = turnEaseIn(u);
+        var f = poseFrame(poseThrough(from, mid, POSE_REST, pr));
+        f.opacity = pr;
+        f.filter = "blur(" + (8 * (1 - pr)).toFixed(3) + "px)";
+        f.offset = u;
+        frames.push(f);
+      }
+      return frames;
+    }
+    /* Exit: exact reference form (opacity gone by 60%, blur 8px at the
+       end, replace composite so alive/holds do not sum into the exit
+       and drag the detached hero word with them). Mid-pose exits are
+       sampled on the same reference easing/fade/blur envelope. */
+    function turnExitFrames(turn, seenNow) {
+      if (!turn.midOut)
+        return [{ opacity: seenNow, offset: 0 }, { opacity: 0, offset: 0.6 }, Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.out)];
+      var mid = parsePose(turn.midOut), to = parsePose(turn.out), frames = [];
+      for (var i = 0; i <= 24; i++) {
+        var u = i / 24, pr = turnEaseOut(u);
+        var f = poseFrame(poseThrough(POSE_REST, mid, to, pr));
+        f.opacity = seenNow * (1 - clamp(pr / 0.6, 0, 1));
+        f.filter = "blur(" + (8 * pr).toFixed(3) + "px)";
+        f.offset = u;
+        frames.push(f);
+      }
+      return frames;
+    }
+    function stageShowInner(text, spanMs, intro, animateIn) {
       var holder = $("stageText");
+      var gen = stage.gen = (stage.gen || 0) + 1; var bornBefore = stage.lineBornAt || performance.now();
+      /* Reference v1.2.0: the detached hero word and the focus boxes
+         freeze exactly where they are and leave with their line. The
+         leaving-flag decay never ran (nothing read it): heroStep kept
+         following the new line's clock, snapped h.t back to ~0 and
+         cleared the word's transform mid-exit, and focusStep kept
+         scaling/blurring/glowing boxes on the leaving line. */
       heroDrop();
-      bridgeClear();
       var old = stage.el;
       var withArt = !!(intro && text);
+      var oldIntro = !!(old && (old.classList.contains("st-intro") || stage.introLine === old));
       /* very short lines can leave two still on their way out: the oldest one
          finishes its fade quickly instead of blinking off */
       Array.prototype.forEach.call(holder.children, function (node, i) {
         if (node === old || node._leaving) return;
         node._leaving = true;
-        var quick = node.animate([{ opacity: 0 }], { duration: 220, fill: "forwards" });
+        var quick = node.animate([{ opacity: 0 }], { duration: 220, easing: "cubic-bezier(0.45, 0, 0.55, 1)", fill: "forwards" });
         quick.onfinish = function () { node.remove(); };
       });
-      while (holder.children.length > 4) holder.removeChild(holder.firstChild);
+      /* Excess leaving lines fade to invisible before DOM cleanup. */
+      Array.prototype.forEach.call(holder.children, function (node, i) {
+        if (i < holder.children.length - 4 && !node._leaving) {
+          node._leaving = true;
+          var quickOut = node.animate([{ opacity: 0 }], { duration: 220, easing: "cubic-bezier(0.45, 0, 0.55, 1)", fill: "forwards" });
+          quickOut.onfinish = function () { node.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); }); node.remove(); };
+        }
+      });
+      if (old) lightTrailClear(); /* background line closes elegantly into the next phrase */
+      stage.lineSpan = spanMs; stage.evolvedKey = null;
+      /* Reference timing: the turn is chosen and the old line starts
+         leaving before the new one is built, so it is already a ghost
+         while construction runs. Deferring the exit until after the
+         build froze the old phrase at full opacity, then aligned every
+         WAAPI startTime to the build end: the entrance (newly pushed
+         into stage.anims) was then rate-corrected by the song-clock
+         loop while the exit was not, desyncing the pair in steps. */
       var turn = nextTurn();
-      var turnMs = Math.min(1500, Math.max(900, spanMs * 0.55)), turnEase = "cubic-bezier(0.32, 0.72, 0, 1)";
-      if (old) {
-        /* One keyframe only: it departs from the current zoom instead of resetting it. */
-        /* fades before it has finished travelling, so the two lines never pile up */
-        var exit = reducedMotionQuery.matches ? [{ opacity: 0 }] : [{ opacity: 0, offset: 0.6 }, Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.out)];
-        var gone = old.animate(exit, { duration: turnMs * 0.95, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" });
-        gone.onfinish = function () { old.remove(); };
+      /* Tall stacked posters get a gentle turn: a dive or side glide
+         magnifies any off-centre composition past the edges. */
+      if (old && (old.classList.contains("st-stack") ||
+          old.dataset.regia === "manifesto"))
+        turn = { name: "poster-morbido", family: "incrocio",
+          out: { translate: "0 -10% 0", scale: "0.94" },
+          in: { translate: "0 10% 0", scale: "1.02" } };
+      /* Leaving the title: a short settle down and shrink, never a long
+         climb through the incoming lyric. */
+      if (oldIntro) turn = { name: "titolo", family: "incrocio",
+        out: { translate: "0 -6% 0", scale: "0.92" },
+        in: { translate: "0 18% 0", scale: "0.96" } };
+      var turnMs = Math.min(1500, Math.max(900, spanMs * 0.55)), turnEase = "cubic-bezier(0.32, 0.72, 0, 1)"; /* reference v1.2.0 turn, duration cap included */
+      var prevTurnMs = stage.turnMs || turnMs; /* outgoing entrance age uses ITS turn, not the new one */
+      stage.turnMs = turnMs;
+      if (old && oldIntro) {
+        old.style.zIndex = "1"; /* the incoming line always crosses above */
+        old._leaving = true;
+        /* Transform leaves as composite:"add" so alive/holds motion is not
+           cancelled in one frame; opacity/blur fade separately, and the
+           title is a ghost before the lyric is readable. */
+        var seenNow = turnEaseIn(clamp(Math.max(0, performance.now() - bornBefore) / Math.max(1, prevTurnMs), 0, 1)); /* no forced style flush in transition frame */
+        if (!isFinite(seenNow)) seenNow = 1;
+        /* One replace exit, as in the reference: split add-transform +
+           opacity let alive keep wobbling under the fade. */
+        var gone = old.animate(reducedMotionQuery.matches ? [{ opacity: 0 }]
+          : [{ opacity: seenNow, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" },
+             { opacity: 0, filter: "blur(8px)", offset: 0.38 },
+             Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.out)],
+          { duration: turnMs * 0.95, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" });
+        gone.onfinish = function () { old.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); }); old.remove(); };
+      } else if (old) {
+        old.style.zIndex = "1";
+        old._leaving = true;
+        var seenExit = turnEaseIn(clamp(Math.max(0, performance.now() - bornBefore) / Math.max(1, prevTurnMs), 0, 1));
+        if (!isFinite(seenExit)) seenExit = 1;
+        var exitDamp = /^(gigante|fondo|colonna|prospettiva)$/.test(old.dataset.regia || "") ? 0.28 : old.dataset.regia === "manifesto" || old.classList.contains("st-stack") ? 0.5 : 0.6;
+        var exit = reducedMotionQuery.matches ? [{ opacity: 0 }] : turnExitFrames(dampTurn(turn, exitDamp), seenExit);
+        var gone2 = old.animate(exit, { duration: turnMs * 0.95, easing: turn.midOut ? "linear" : "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" }); /* sampled frames already carry reference easing */
+        gone2.onfinish = function () { old.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); }); old.remove(); };
       }
-      stage.el = null;
+      stage.el = null; stage.lineBornAt = performance.now();
       stage.anims = [];
       if (!text) return;
 
@@ -637,14 +834,25 @@
       if (isChorus) plusEdge((stage.arc || 0) > 0.6);
       if (regia) {
         var special = plusBuild(regia, text, spanMs, holder, mind);
-        stage.el = special;
+        special.style.zIndex = "2";
+        stage.el = special; stage.text = text;
         stage.settled = 0;
-        special.animate([Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.in), { opacity: 1, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" }],
-          { duration: turnMs, easing: turnEase, fill: "backwards" });
-        stageAlive(special, []);
+        /* Centred single-word regie enter almost in place: a full turn
+           (side glide, dive, 42% rise) dragged the composition away
+           from the centre its own maths had solved, and a full alive
+           drift on an inflated font moved it further. Gentle entrance,
+           calm alive: the sung word stays on the optical centre. */
+        var centredRegia = /^(gigante|fondo|colonna|prospettiva)$/.test(regia);
+        var regiaTurn = dampTurn(turn, centredRegia ? 0.28 : regia === "manifesto" ? 0.5 : 0.6);
+        /* Entrance stays out of stage.anims, as in the reference: the
+           song-clock loop must not rate-correct it in steps. */
+        if (!reducedMotionQuery.matches) special.animate(turnEntranceFrames(regiaTurn),
+          { duration: turnMs, easing: regiaTurn.midIn ? "linear" : turnEase, fill: "backwards" });
+        if (centredRegia) stageAlive(special, [], { amp: 0.15, side: 1, dur: 11000 });
+        else stageAlive(special, []);
         scenePush(turn);
-        stage.fx = (stage.fx + 1) % STAGE_BG.length;
-        stage.since = 0;
+        nextStageBg();
+        stage.since = 0; stage.lineBornAt = performance.now();
         stageBurst("polvere", 0.3);
         return;
       }
@@ -652,7 +860,10 @@
         : plusPickFx(semantic ? semantic.fx : /[!?]$/.test(text.trim()) ? ["impatto","manifesto","ondaurto","battito"] : null);
       if (settings.stageChorus && chorusKey.length > 8 && !stage.chorusFx[chorusKey]) stage.chorusFx[chorusKey] = name;
       if (name === "copertina" && !S.coverUrl) name = stageDraw(energy);
-      if (S.coverUrl) $("stageText").style.setProperty("--stage-cover", 'url("' + S.coverUrl + '")');
+      if (S.coverUrl && stage.coverVar !== S.coverUrl) { /* rewriting it restyles every word on stage */
+        stage.coverVar = S.coverUrl;
+        $("stageText").style.setProperty("--stage-cover", 'url("' + S.coverUrl + '")');
+      }
       var fx = STAGE_FX[name];
       var line = document.createElement("div");
       line.className = "st-line " + (fx.cls || "") + (isChorus ? " st-chorus" : "");
@@ -682,7 +893,7 @@
         var hold = clamp(weights[longest] / total_w * singing, 350, 1400);
         var fall = Math.min(800, spanMs - 150 - peak - hold);
         if (fall < 500) { hold = Math.max(150, hold - (500 - fall)); fall = Math.min(500, spanMs - 150 - peak - hold); }
-        if (fall >= 450) plan = { from: from, peak: peak, hold: hold, fall: fall };
+        if (fall >= 450) plan = { from: from, peak: peak, hold: hold, fall: fall, onset: onset };
       }
       words.forEach(function (w, i) {
         var word = document.createElement("span");
@@ -715,42 +926,107 @@
         offsets.push(at);
         at += w.length + 1;
       });
-      if (withArt) line.classList.add("st-intro");
-      holder.appendChild(line);
-      stage.el = line;
-      if (!reducedMotionQuery.matches) {
-        line.animate([Object.assign({ opacity: 0, filter: "blur(8px)" }, turn.in), { opacity: 1, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" }],
-          { duration: turnMs, easing: turnEase, fill: "backwards" });
+      if (withArt) {
+        line.classList.add("st-intro");
+        /* Singer under the title in the same composition, as a subtitle
+           proportional to the fitted title. It is not a .st-word, so
+           hero/focus/letter effects never touch it, and it leaves with
+           the title line. The bottom caption stays the next lyric. */
+        var introArtists = (S.playback && S.playback.artists || []).join(", ");
+        if (introArtists) {
+          var artistEl = document.createElement("div");
+          artistEl.className = "st-intro-artist";
+          artistEl.textContent = introArtists;
+          line.appendChild(artistEl);
+        }
       }
-
+      line.style.zIndex = "2";
+      holder.appendChild(line);
+      stage.el = line; stage.text = text;
+      if (withArt) stage.introLine = line;
+      else if (stage.introLine === old) stage.introLine = null;
+      /* Fit BEFORE creating the entrance animations: fitting afterwards
+         burned the first frames of the turn, so the phrase jumped
+         straight to near its resting place and then settled. */
       stageFit(line, withArt);
+      if (plan && !calmIn) heroPrepareRaster(plan, line);
+      if (!reducedMotionQuery.matches && animateIn === false) {
+        /* Title shown again without its entrance (seek back, same song):
+           a plain melt, never the entrance animation a second time. */
+        line.animate([{ opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)" }],
+          { duration: 650, easing: turnEase, fill: "backwards" });
+      } else if (!reducedMotionQuery.matches && withArt) {
+        line.animate([{ opacity: 0, filter: "blur(6px)", translate: "0 3% 0", scale: "0.99" },
+          { opacity: 1, filter: "blur(0px)", translate: "0 0 0", scale: "1", rotate: "0 0 1 0deg" }],
+          { duration: turnMs, easing: turnEase, fill: "backwards" }); /* single replace entrance, reference form */
+      } else if (!reducedMotionQuery.matches) {
+        /* One entrance carries turn, opacity and blur, out of
+           stage.anims as in the reference. When the hero word detaches
+           or the focus glow runs during the entrance, the gesture is
+           damped hard and any mask dropped, so the container never
+           drags/clips/blurs the detached word or its drop-shadow glow
+           beyond the reference blur. Long/fast lines damp too. */
+        var heroSoon = !!(plan && plan.from < turnMs);
+        var lineTurn = heroSoon || focusing ? dampTurn(turn, 0.3)
+          : words.length >= 11 || spanMs < 1900 ? dampTurn(turn, 0.5) : turn;
+        line.animate(turnEntranceFrames(lineTurn),
+          { duration: turnMs, easing: lineTurn.midIn ? "linear" : turnEase, fill: "backwards" });
+      }
 
       var sing = Math.min(spanMs * 0.35, Math.max(500, text.length * 35));
       var counter = 0;
       var wordEls = Array.from(line.querySelectorAll(".st-word"));
-      var units_n = fx.unit === "ch" ? line.querySelectorAll(".st-ch").length : wordEls.length;
+      var longPlain = !withArt && words.length >= 7 && text.length >= 42;
+      if (longPlain && wordEls[longest] && !wordEls[longest].classList.contains("st-hot"))
+        wordEls[longest].classList.add("st-hot");
+      if ((plan || longPlain) && wordEls[longest])
+        hotArrival(wordEls[longest], plan ? plan.onset : plusTiming(words, spanMs)[longest].from, line);
+
+      var alive = alivePreset();
+      /* Song movement: chorus / high-energy lines breathe and travel
+         more; quiet lines stay calm. Smooth amplitude only, same loops. */
+      alive.amp *= isChorus ? 1.55 : energy > 0.72 ? 1.35 : energy < 0.3 ? 0.72 : 1;
+      alive.dur /= isChorus ? 1.35 : energy > 0.72 ? 1.2 : 1;
+      /* Mask letter delays, staggered across the line. */
+      var units_n = fx.unit === "ch" ? line.querySelectorAll(".st-ch").length : wordEls.length; /* reference: emoji counts as a unit */
       var total = (fx.cascade ? Math.min(fx.cascade * wordEls.length, spanMs * 0.45) : sing) + units_n * (fx.stagger || 0) + fx.dur * 1.4;
       var squeeze = Math.min(1, Math.max(350, spanMs * 0.6) / total);
       var settled = 0;
       wordEls.forEach(function (word, i) {
         var delay = fx.cascade ? i * Math.min(fx.cascade, spanMs * 0.45 / wordEls.length) : offsets[i] / Math.max(at, 1) * sing;
+        /* Reference v1.2.0: emoji is a normal unit, same entrance,
+             delay, stagger, wave and loop as the letters around it.
+             Excluding it desynced its pop clock from the word. */
         var units = fx.unit === "ch" && !calmIn ? Array.from(word.children) : [word];
         units.forEach(function (el, k) {
           var d = (delay + k * (fx.stagger || 0)) * squeeze;
           var dur = (calmIn ? 300 : fx.dur * 1.4) * squeeze;
           settled = Math.max(settled, d + dur);
           var from = calmIn ? { opacity: 0 } : gentle(fx.from(fx.unit === "ch" ? counter : i));
-          var frames = [].concat(from, Object.assign({ opacity: 1, offset: 1, transform: "none", translate: "0 0", scale: "1", rotate: "0deg", filter: "blur(0px)" }, calmIn ? {} : fx.to));
-          stage.anims.push(el.animate(frames,
-            { duration: dur, delay: d, easing: fx.ease || OUT, fill: "both" }));
-          if (fx.wave && !calmIn) {
-            stage.anims.push(el.animate(soft([{ translate: "0 0" }, { translate: "0 -0.14em" }, { translate: "0 0" }]),
-              { duration: 1600, delay: d + dur + counter * 20, iterations: Infinity }));
+          /* v1.2.0/finale geometry: keep authored letter blur
+             (iperspazio blur(8px)); gentle() still caps it at 12px. */
+          /* Emoji stays out of the WAAPI entrance/wave/loop entirely:
+             script animations composite above CSS pop/float/burst and
+             masked them until they ended, then revealed the CSS phase
+             in one settling frame. Its pop is timed to its own slot. */
+          var isEmo = el.classList.contains("st-emo");
+          if (isEmo) {
+            el.style.setProperty("--pop", Math.round(d) + "ms");
+            el.style.setProperty("--float-delay", Math.round(d + 720) + "ms");
           }
-          if (fx.loop && !calmIn) {
-            var targets = fx.unit === "word" && name === "alternanza" ? Array.from(el.children) : [el];
+          var frames = [].concat(from, Object.assign({ opacity: 1, offset: 1, transform: "none", translate: "0 0", scale: "1", rotate: "0deg", filter: "blur(0px)" }, calmIn ? {} : fx.to));
+          if (!isEmo) stage.anims.push(el.animate(frames,
+            { duration: dur, delay: d, easing: fx.ease || OUT, fill: "backwards" }));
+          if (fx.wave && !isEmo && !calmIn && !withArt) {
+            var waveAt = d + dur + counter * 20;
+            var waveOpts = { duration: 1600, delay: waveAt, iterations: Infinity };
+            stage.anims.push(el.animate(soft([{ translate: "0 0" }, { translate: "0 -0.14em" }, { translate: "0 0" }]), waveOpts));
+          }
+          if (fx.loop && !isEmo && !calmIn && !withArt) {
+            var targets = fx.unit === "word" && name === "alternanza" ? Array.from(el.children).filter(function (c) { return !c.classList.contains("st-emo"); }) : [el];
             var spec = fx.loop(counter, i, wordEls.length);
-            var opts = Object.assign({ iterations: Infinity }, spec[1], { delay: d + dur + (spec[1].delay || 0) });
+            var loopAt = d + dur + (spec[1].delay || 0);
+            var opts = Object.assign({ iterations: Infinity }, spec[1], { delay: loopAt });
             delete opts.easing;
             targets.forEach(function (target) { stage.anims.push(target.animate(soft(spec[0]), opts)); });
           }
@@ -758,9 +1034,12 @@
         });
       });
       stage.settled = settled;
-      stageEcho(line, wordEls, wordEls.map(function (w, i) {
-        return (fx.cascade ? i * Math.min(fx.cascade, spanMs * 0.45 / wordEls.length) : offsets[i] / Math.max(at, 1) * sing) * squeeze;
-      }), withArt);
+      if (!withArt) {
+        var echoDelays = wordEls.map(function (w, i) {
+          return (fx.cascade ? i * Math.min(fx.cascade, spanMs * 0.45 / wordEls.length) : offsets[i] / Math.max(at, 1) * sing) * squeeze;
+        });
+        stageEcho(line, wordEls, echoDelays, withArt);
+      }
       if (plan) {
         stage.heroPlan = plan;
         stage.sinceHero = 0;
@@ -772,21 +1051,25 @@
         focusStart(wordEls, words, spanMs);
         holdFrom = Math.max(settled, stage.focus.end + 250);
       }
-      /* the light of the mask travels on from letter to letter */
-      if (/st-maschera/.test(line.className)) line.querySelectorAll(".st-ch:not(.st-emo)").forEach(function (ch, i) { ch.style.animationDelay = (i * 0.09 - 3.6).toFixed(2) + "s"; });
-      if (!calmIn && spanMs - holdFrom > 1600) stageHolds(line, holdFrom, spanMs, !!fx.loop);
-      stageAlive(line, wordEls);
-      stage.fx = (stage.fx + 1) % STAGE_BG.length;
+      /* The title gets no holds. Holds/alive are created after the first
+         paint; their delays are long, so two frames change nothing
+         visually and keep the entrance frame light. */
+      if (!calmIn && !withArt && spanMs - holdFrom > 1600) stageHolds(line, holdFrom, spanMs, !!fx.loop);
+      if (withArt) stageAlive(line, [], { amp: 0.05, side: 1, dur: 14000 });
+      else stageAlive(line, wordEls, alive);
+      nextStageBg();
       stage.since = 0;
+      if (old && turn.out.translate !== "0 0 0") stageLift();
+      scenePush(turn);
       if (sceneActive()) stageBurst("polvere", 0.3);
       else {
         stageBurst();
         var primaryBg = STAGE_BG[stage.fx];
-        if (BG_SECONDARY[primaryBg]) stageBurst(BG_SECONDARY[primaryBg], 0.34);
+        if (BG_SECONDARY[primaryBg]) stageBurst(BG_SECONDARY[primaryBg], 0.22);
         else if ((stage.arc || 0) > 0.72) stageBurst("nebulosa", 0.7);
       }
       stageWordBurst(line, wordEls, longest, semantic);
-      if (!withArt) bridgeStart(line, wordEls, words, spanMs);
+      if (!withArt) lightTrailStart(line, wordEls, words, spanMs);
       if (isChorus && !reducedMotionQuery.matches) {
         stage.chorusSeen = stage.chorusSeen || {};
         var seen = stage.chorusSeen[chorusKey] = (stage.chorusSeen[chorusKey] || 0) + 1;
@@ -805,26 +1088,42 @@
           line.animate([{ scale: "1" }, { scale: "1.045" }, { scale: "1" }], { duration: 1600, easing: "ease-in-out", composite: "add" });
         }
       }
-      if (old && turn.out.translate !== "0 0 0") stageLift();
-      scenePush(turn);
-      if (!settings.stageEmoji) return;
-      if (!settings.stageReactive) themes.forEach(stageEmojiRain);
-      else if (mind && mind.rain && (stage.rainScene !== mind.scene || stage.index - stage.rainAt > 3 || stage.index < stage.rainAt)) {
-        stage.rainScene = mind.scene; stage.rainAt = stage.index;
-        stageEmojiRain(mind.rain);
+      if (settings.stageEmoji) {
+        if (!settings.stageReactive) themes.forEach(stageEmojiRain);
+        else if (mind && mind.rain && (stage.rainScene !== mind.scene || stage.index - stage.rainAt > 3 || stage.index < stage.rainAt)) {
+          stage.rainScene = mind.scene; stage.rainAt = stage.index;
+          stageEmojiRain(mind.rain);
+        }
       }
     }
 
+    var stageLyricsMeta = { uri: null, lines: null, hasSynced: false, sungPrefix: [], firstSungMs: null };
+    function ensureStageLyricsMeta(lines, uri) {
+      if (stageLyricsMeta.lines === lines && stageLyricsMeta.uri === uri) return;
+      var hasSynced = false, hasSung = false, prefix = new Array(lines.length), firstSungMs = null;
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (line && line.t != null) hasSynced = true;
+        if (line && line.t != null && line.text) { hasSung = true; if (firstSungMs == null) firstSungMs = line.t * 1000; }
+        prefix[i] = hasSung;
+      }
+      stageLyricsMeta.firstSungMs = firstSungMs;
+      stageLyricsMeta.uri = uri;
+      stageLyricsMeta.lines = lines;
+      stageLyricsMeta.hasSynced = hasSynced;
+      stageLyricsMeta.sungPrefix = prefix;
+    }
     function stageUpdate(progressMs, index) {
       if (settings.layout !== "stage" || appEl.classList.contains("is-idle")) return;
       var lines = S.lyrics.lines;
+      ensureStageLyricsMeta(lines, S.lyrics.trackUri);
       if (stage.uri === S.lyrics.trackUri && index === stage.index - 1 && lines[stage.index] &&
           lines[stage.index].t * 1000 - progressMs < 700) index = stage.index;
       stage.uri = S.lyrics.trackUri;
       stage.index = index;
       var line = index >= 0 ? lines[index] : null;
       var next = lines[index + 1];
-      var synced = lines.some(function (l) { return l.t != null; });
+      var synced = stageLyricsMeta.hasSynced;
       var title = (S.playback && S.playback.trackName) || "";
       var text, start = 0, span = 6000, caption = "";
       if (line && line.text) {
@@ -833,53 +1132,144 @@
         span = next && next.t != null ? (next.t - line.t) * 1000 : 6000;
         caption = next && next.text ? next.text : "";
       } else if (synced) {
+        /* No title intro: a clean living wait, then straight to the lyric. */
         text = "• • •";
         start = line ? line.t * 1000 : 0;
         span = next ? next.t * 1000 - start : 6000;
-        if (!line) text = title;
         caption = next && next.text ? next.text : "";
       } else {
-        text = title;
+        text = "• • •";
         caption = S.lyrics.status === "loading" ? "" : "Testo sincronizzato non disponibile";
       }
-      /* Intro = nothing has been sung yet (many files open with empty lines). */
-      var sung = lines.slice(0, index + 1).some(function (l) { return l.t != null && l.text; });
-      if (synced && !sung) text = title;
-      var showArt = !!S.coverUrl && (!synced || !sung || progressMs < 3500);
-      var art = $("stageArt");
-      if (showArt && art.getAttribute("src") !== S.coverUrl) art.src = S.coverUrl;
-      art.classList.toggle("on", showArt);
-      if (stage.el && !showArt) stage.el.classList.remove("st-intro");
-      var key = (S.lyrics.trackUri || "") + "|" + index + "|" + text;
+      /* Cover + title intro, once per track: it starts as soon as a
+         new URI is confirmed, without waiting for LRCLIB. While the
+         lyrics are still loading the intro is provisional; when they
+         arrive the same on-screen intro is only given its real end,
+         never rebuilt or replayed:
+         - already singing: about 3.0 s from first sight;
+         - instrumental intro: cover and title stay until about
+           1.1 s before the first sung line, however long it is;
+         - no synced line: about 3.0 s, then the clean wait;
+         - seek back, layout change, pause/resume and late lyrics
+           never replay it for the same URI. */
+      var trackUri = (S.playback && S.playback.trackUri) || S.lyrics.trackUri || "";
+      if (trackUri && stage.introUri !== trackUri) {
+        stage.introUri = trackUri;
+        stage.intro = null; stage.introDecided = false;
+        stage.chorusFx = {}; stage.chorusSeen = {}; /* chorus motif is per song */
+      }
+      if (trackUri && title && effectivePlaying()) {
+        var lyricsReady = S.lyrics.trackUri === trackUri && S.lyrics.status !== "loading";
+        var firstSung = lyricsReady ? stageLyricsMeta.firstSungMs : null;
+        if (!stage.introDecided && !stage.intro) {
+          if (line && line.text) {
+            stage.intro = { uri: trackUri, from: progressMs, until: progressMs + 3000 };
+            stage.introDecided = true;
+          } else if (lyricsReady) {
+            var readyUntil = firstSung != null && firstSung > progressMs + 1100
+              ? firstSung - 1100
+              : firstSung != null && firstSung > progressMs
+                ? Math.max(progressMs + 650, firstSung - 250)
+                : progressMs + 3000;
+            stage.intro = { uri: trackUri, from: progressMs, until: readyUntil };
+            stage.introDecided = true;
+          } else {
+            /* Provisional hold: long enough for a slow lyrics answer
+               at a track change, shorter when joining mid-track. */
+            stage.intro = { uri: trackUri, from: progressMs,
+              until: progressMs + (progressMs < 2000 ? 12000 : 6000),
+              provisional: true };
+          }
+        } else if (stage.intro && stage.intro.provisional && lyricsReady) {
+          if (firstSung != null && firstSung > progressMs + 1100 && !(line && line.text))
+            stage.intro.until = firstSung - 1100;
+          else if (firstSung != null && firstSung > progressMs && !(line && line.text))
+            stage.intro.until = Math.max(progressMs + 650, firstSung - 250);
+          else
+            stage.intro.until = clamp(stage.intro.from + 3000, progressMs + 650, progressMs + 3000);
+          stage.intro.provisional = false;
+          stage.introDecided = true;
+        }
+      }
+      if (stage.intro && progressMs >= stage.intro.until) stage.introDecided = true;
+      var showArt = !!(stage.intro && stage.intro.uri === trackUri &&
+        progressMs < stage.intro.until);
+      if (stage.intro && !showArt) stage.intro = null;
+      if (showArt) {
+        text = title;
+        /* Caption keeps the reference meaning (next lyric); the singer
+           is rendered under the title by stageShowInner. */
+        start = stage.intro.from;
+        span = stage.intro.until - stage.intro.from;
+      }
+      var key = showArt ? trackUri + "|intro|" + title + "|" + (S.playback && S.playback.artists || []).join(", ")
+        : (S.lyrics.trackUri || "") + "|" + index + "|" + text;
       var size = $("stageText").clientWidth + "x" + $("stageText").clientHeight;
+      var art = $("stageArt");
+      if (showArt && S.coverUrl && art.getAttribute("src") !== S.coverUrl) art.src = S.coverUrl;
+      if (art.classList.contains("on") !== showArt) art.classList.toggle("on", showArt);
+      /* Only refit in place when the title itself stays: when the lyric is
+         about to replace it, the exit animation owns the title, so no
+         transform transition or font jump fights the crossing. */
+      if (stage.el && !showArt && stage.el.classList.contains("st-intro") && key === stage.key) {
+        stage.el.classList.remove("st-intro"); stageFit(stage.el, false);
+      }
       if (key !== stage.key && $("stageText").clientWidth) {
         stage.key = key;
         stage.arc = stageArcValue(index);
         stage.bpm = settings.stageBeat ? stageTempoBpm() : 0;
         stage.startMs = start;
         stage.size = size;
-        stageShow(text, span, showArt);
-        $("stageCaption").textContent = caption;
+        var introAnimate = !showArt || stage.introShownUri !== trackUri;
+        if (showArt) stage.introShownUri = trackUri;
+        stageShow(text, span, showArt, introAnimate);
+        var capEl = $("stageCaption");
+        if (capEl.textContent !== caption) {
+          var hadCap = !!capEl.textContent;
+          if (hadCap && !caption && !reducedMotionQuery.matches) {
+            if (!capEl._out) {
+              capEl._out = capEl.animate([{ opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(6px)", translate: "0 -6px" }],
+                { duration: 550, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" });
+              capEl._out.onfinish = function () { capEl._out = null; if (!capEl.dataset.next) capEl.textContent = ""; };
+            }
+            capEl.dataset.next = "";
+          } else {
+            if (capEl._out) { capEl._out.cancel(); capEl._out = null; }
+            capEl.dataset.next = caption;
+            capEl.textContent = caption;
+          }
+          /* caption melts instead of swapping in one frame */
+          if (hadCap && caption && !reducedMotionQuery.matches)
+            capEl.animate([{ opacity: 0, filter: "blur(6px)", translate: "0 6px" },
+              { opacity: 1, filter: "blur(0px)", translate: "0 0" }],
+              { duration: 750, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+        }
       } else if (size !== stage.size && stage.el && $("stageText").clientWidth) {
+        /* Centred regie bake their geometry (inflated page, margin-
+           centred words) at build: refitting would reset font sizes
+           under live animations and throw the centre away. */
         stage.size = size;
-        stageFit(stage.el, stage.el.classList.contains("st-intro"));
+        if (!/^(gigante|fondo|colonna|prospettiva)$/.test(stage.el.dataset.regia || ""))
+          stageFit(stage.el, stage.el.classList.contains("st-intro"));
       }
       /* Keep the animations on the song's clock. */
       var t = Math.max(0, progressMs - stage.startMs), playing = effectivePlaying();
       if (!playing) t = Math.max(t, stage.settled || 0);
       stage.anims.forEach(function (a) {
         if (a._end == null) a._end = a.effect.getComputedTiming().endTime;
-        if (playing && a.playState === "finished" && t >= a._end) return;
+        if (a._done) { if (t >= a._end - 40) return; a._done = false; } /* seek back revives it */
+        if (playing && a.playState === "finished" && t >= a._end) { a._done = true; return; }
         var off = t - (a.currentTime || 0);
         if (Math.abs(off) > 1500 || !playing) a.currentTime = t;
         else if (a.playState === "running") {
-          var rate = Math.abs(off) < 120 ? 1 : 1 + clamp(off / 2000, -0.15, 0.15);
-          if (Math.abs(a.playbackRate - rate) > 0.04 || (rate === 1 && a.playbackRate !== 1)) {
+          var rate = Math.round((Math.abs(off) < 40 ? 1 : 1 + clamp(off / 4000, -0.08, 0.08)) * 200) / 200;
+          if (a._rate !== rate) {
+            a._rate = rate;
             if (a.updatePlaybackRate) a.updatePlaybackRate(rate); else a.playbackRate = rate;
           }
         }
         if (playing && a.playState === "paused") {
-          if (a.currentTime >= a.effect.getComputedTiming().endTime) a.finish(); else a.play();
+          if (a.currentTime >= a._end) a.finish(); else a.play();
         }
         else if (!playing && a.playState === "running") a.pause();
       });
@@ -913,7 +1303,7 @@
       var w = canvas.clientWidth, h = canvas.clientHeight;
       var count = { polvere: 70, stelle: 110, bolle: 28, scintille: 90, anelli: 5, onde: 4, meteore: 14, coriandoli: 70, bokeh: 16, tunnel: 7, aurora: 4, costellazioni: 45, raggi: 9, griglia: 1, spirale: 90, solidi: 9, neve: 110, vortice: 120, equalizzatore: 40, laser: 7, bagliori: 24, scie: 45, cerchi: 14, pioggialuce: 90, lucciolebg: 55, ondeconcentriche: 6, campo: 130, fiamme: 60, foglie: 42, fulmini: 5, cuori: 26, mareggiata: 5, tramonto: 4, nebulosa: 7, magnetico: 26, radio: 5, prisma: 18 }[kind];
       count = Math.round(count * (scale || 1) * (0.35 + settings.stageIntensity * 1.15) * (0.45 + (stage.arc == null ? 0.55 : stage.arc)) * (settings.stageStyle === "calma" ? 0.55 : settings.stageStyle === "concerto" ? 1.35 : 1) * quality.q);
-      count = Math.min(count, Math.round(90 * quality.q)); /* tetto per singola ondata */
+      count = Math.min(count, Math.round(64 * quality.q)); /* tetto per singola ondata */
       for (var i = 0; i < count; i++) {
         var a = rnd(0, 6.283), p = { kind: kind, age: 0, life: rnd(2.5, 5), x: rnd(0, w), y: rnd(0, h), vx: rnd(-14, 14), vy: rnd(-26, -6), r: rnd(1, 3.5) };
         if (kind === "stelle") { var v = rnd(30, 140); p.x = w / 2 + Math.cos(a) * 60; p.y = h / 2 + Math.sin(a) * 60; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; }
@@ -936,7 +1326,7 @@
         if (kind === "equalizzatore") { p.x = (i + 0.5) * w / 40; p.y = h * 0.86; p.vx = p.vy = 0; p.hue = rnd(0, 6.283); p.life = 6; }
         if (kind === "laser") { p.x = w * (i + 0.5) / 7; p.y = h; p.vx = p.vy = 0; p.hue = rnd(0, 6.283); p.life = 5; }
         if (kind === "bagliori") { p.r = rnd(10, 30); p.vx = p.vy = 0; p.life = rnd(2, 5); }
-        if (kind === "scie") { p.x = rnd(-w * 0.3, w); p.vx = rnd(90, 260); p.vy = 0; p.r = rnd(1, 2.5); }
+        if (kind === "scie") { p.x = rnd(-w * 0.3, w); p.vx = rnd(70, 190); p.vy = 0; p.r = rnd(1, 2.5); p.hue = rnd(0, 6.283); p.age = -rnd(0, 1.4); }
         if (kind === "cerchi") { p.r = rnd(20, 90); p.vx = rnd(-12, 12); p.vy = rnd(-12, 12); p.life = rnd(4, 6); }
         if (kind === "pioggialuce") { p.y = rnd(-h * 0.3, h * 0.4); p.vy = rnd(260, 520); p.vx = rnd(-25, 25); p.r = rnd(1, 2.4); p.life = rnd(1.2, 2.2); }
         if (kind === "lucciolebg") { p.r = rnd(1.5, 4); p.vx = rnd(-35, 35); p.vy = rnd(-22, 22); p.life = rnd(3, 6); p.hue = rnd(0, 6.283); }
@@ -956,17 +1346,18 @@
         p.vx *= dyn; p.vy *= dyn;
         stage.parts.push(p);
       }
-      /* too many: the oldest fade out over half a second instead of vanishing */
-      for (var x = 0; x < stage.parts.length - 340; x++) {
-        var old = stage.parts[x], left = old.life - old.age;
-        if (old.age > 0 && left > 0.5) { var k = old.age / old.life; k = Math.max(k, 1 - k); old.life = 0.5 / (1 - k + 0.001); old.age = old.life * k; }
+      /* too many: the oldest dissolve smoothly instead of vanishing or
+         jumping alpha through a rewritten life/age pair */
+      for (var x = 0; x < stage.parts.length - 250; x++) {
+        var old = stage.parts[x];
+        if (old.age > 0 && !old.kill) { old.kill = 0.7; old.killAge = old.age; }
       }
     }
     function nebulaRgb(h) {
       function f(n) { var k = (n + h / 30) % 12; return Math.round(255 * (0.65 - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }
       return f(0) + "," + f(8) + "," + f(4);
     }
-    var glow = { color: "", canvas: null };
+    var glow = { color: "", canvas: null, small: null };
     function glowSprite() {
       if (glow.color === S.accent && glow.canvas) return glow.canvas;
       var c = glow.canvas || document.createElement("canvas");
@@ -974,59 +1365,105 @@
       var g = c.getContext("2d");
       g.clearRect(0, 0, 128, 128);
       var grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      grad.addColorStop(0, S.accent); grad.addColorStop(1, S.accent + "00");
+      [[0,"e6"],[0.32,"6b"],[0.58,"24"],[0.78,"06"],[1,"00"]].forEach(function (s) { grad.addColorStop(s[0], S.accent + s[1]); }); /* soft radial, zero before the edge */
       g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-      glow.color = S.accent; glow.canvas = c;
+      glow.color = S.accent; glow.canvas = c; glow.small = null;
       return c;
+    }
+    /* 32 px twin for the hundreds of tiny sparks: same falloff,
+       a sixteenth of the texture to sample per dot */
+    function glowSpriteSmall() {
+      glowSprite();
+      if (glow.small) return glow.small;
+      var c = document.createElement("canvas");
+      c.width = c.height = 32;
+      var g = c.getContext("2d");
+      var grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      [[0,"e6"],[0.32,"6b"],[0.58,"24"],[0.78,"06"],[1,"00"]].forEach(function (s) { grad.addColorStop(s[0], S.accent + s[1]); });
+      g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+      return (glow.small = c);
     }
     function stageFxFrame(now) {
       stage.raf = 0;
       if (settings.layout !== "stage") { heroDrop(); stage.heroPlan = null; stage.parts = []; scenes.layers = []; stage.rainScene = null; $("stageArt").classList.remove("on"); stage.key = ""; stage.el = null; stage.anims = []; $("stageText").textContent = ""; stage.lastTs = 0; return; }
-      var canvas = $("stageFx"), ctx = canvas.getContext("2d");
+      var canvas = stage._fxCanvas || (stage._fxCanvas = $("stageFx")), ctx = stage._fxCtx || (stage._fxCtx = canvas.getContext("2d"));
+      var playingNow = effectivePlaying();
       var dt = stage.lastTs ? Math.min((now - stage.lastTs) / 1000, 0.05) : 0.016;
       stage.lastTs = now;
-      if (stage.prevTs) qualityStep(now - stage.prevTs);
-      stage.prevTs = now;
       /* drawn in screen units, on a bitmap no larger than the computer can fill */
-      var W = canvas.clientWidth, H = canvas.clientHeight, res = Math.min(1, [1600, 1280, 960][quality.level] / (W || 1));
+      if (!canvas._w || (canvas._n = (canvas._n || 0) + 1) > 120) { canvas._n = 0; canvas._w = canvas.clientWidth; canvas._h = canvas.clientHeight; }
+      var W = canvas._w, H = canvas._h, res = Math.min(1, 1440 / (W || 1));
       if (canvas.width !== Math.round(W * res) || canvas.height !== Math.round(H * res)) { canvas.width = Math.round(W * res); canvas.height = Math.round(H * res); }
       ctx.setTransform(res, 0, 0, res, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      camStep(dt, effectivePlaying());
-      sceneDraw(dt, effectivePlaying());
-      if (settings.stageBeat && stage.bpm && effectivePlaying() && !reducedMotionQuery.matches) {
+      camStep(dt, playingNow);
+      sceneDraw(dt, playingNow);
+      if (settings.stageBeat && stage.bpm && playingNow && !reducedMotionQuery.matches) {
         var beatMs = 60000 / stage.bpm, beatNo = Math.floor(displayProgressMs() / beatMs);
         if (beatNo !== stage.beatNo) {
           stage.beatNo = beatNo;
           var strong = beatNo % 4 === 0;
           stage.parts.push({ kind: "urto", age: 0, life: strong ? 1.15 : 0.8, x: W / 2, y: H / 2, vx: 0, vy: 0, r: H * (strong ? 0.1 : 0.06) });
-          if (stage.el && strong) stage.el.animate([{ scale: "1" }, { scale: (1 + 0.018 * settings.stageIntensity).toFixed(4) }, { scale: "1" }], { duration: Math.min(beatMs, 620), easing: "ease-out", composite: "add" });
+          if (stage.el && strong) stage.el.animate([{ scale: "1" }, { scale: (1 + 0.018 * settings.stageIntensity).toFixed(4) }, { scale: "1" }], { duration: Math.min(beatMs, 620), easing: "cubic-bezier(0.45, 0, 0.55, 1)", composite: "add" });
         }
       }
-      heroStep(dt, effectivePlaying());
-      focusStep(dt, effectivePlaying());
-      stage.flow = (stage.flow == null ? 1 : stage.flow) + ((effectivePlaying() ? 1 : 0.15) - (stage.flow == null ? 1 : stage.flow)) * (1 - Math.exp(-dt * 2.5));
+      heroStep(dt, playingNow);
+      focusStep(dt, playingNow);
+      /* Mid-phrase evolution: on a long line or a chorus the scenery can
+         open into a new detailed scene halfway through, crossfading via
+         the layer system instead of waiting for the next line. */
+      if (playingNow && !reducedMotionQuery.matches && stage.el && stage.lineSpan > 8000 &&
+          stage.evolvedKey !== stage.key) {
+        var into = displayProgressMs() - stage.startMs;
+        if (into > stage.lineSpan * 0.52) {
+          stage.evolvedKey = stage.key;
+          var evolved = ["f_vetrata", "f_binari", "f_pioggiavetro", "f_aurea", "f_profondo"]; /* reference set; shuffle bag only removes repeats */
+          if (!stage.evolveDeck || !stage.evolveDeck.length)
+            stage.evolveDeck = shuffleBag(evolved.filter(function (n) { return n !== stage.evolveLast; }));
+          stage.evolveLast = stage.evolveDeck.pop();
+          sceneSet(stage.evolveLast, scenes.chorus ? 1 : 0.85);
+          stageBurst("polvere", 0.45);
+        }
+      }
+      stage.flow = (stage.flow == null ? 1 : stage.flow) + ((playingNow ? 1 : 0.15) - (stage.flow == null ? 1 : stage.flow)) * (1 - Math.exp(-dt * 2.5));
       dt *= stage.flow;
       var damping = Math.pow(0.97, dt * 60); /* same braking at 30, 60 or 120 fps */
       stage.since = (stage.since || 0) + dt;
       var evolveEvery = 7.5 - (stage.arc == null ? 0.55 : stage.arc) * 3.2 - settings.stageIntensity * 0.9;
-      if (stage.since > evolveEvery && effectivePlaying() && !sceneActive()) { stage.since = 0; stage.fx = (stage.fx + 1 + Math.floor(Math.random() * 5)) % STAGE_BG.length;
-        stageBurst(null, 0.8);
+      if (stage.since > evolveEvery && playingNow && !sceneActive()) { stage.since = 0; nextStageBg();
+        stageBurst(null, 0.55);
         var evolved = STAGE_BG[stage.fx];
         if (BG_SECONDARY[evolved]) stageBurst(BG_SECONDARY[evolved], 0.3); }
-      var extra = stage.parts.length - Math.round(300 * quality.q);
-      if (extra > 0) stage.parts = stage.parts.filter(function (p) { return p.kind.indexOf("ponte") === 0 || extra-- <= 0; });
-      stage.parts = stage.parts.filter(function (p) {
+      var extra = stage.parts.length - Math.round(220 * quality.q);
+      /* In-place compaction instead of two filter() allocations a frame,
+         and constellation pairs are linked once, not once per particle. */
+      var constel = null;
+      var write = 0;
+      for (var read = 0; read < stage.parts.length; read++) {
+        var p = stage.parts[read];
+        if (extra > 0 && p.kind.indexOf("ponte") !== 0 && !p.kill && p.age > 0) {
+          extra--; p.kill = 0.7; p.killAge = p.age; /* over the cap: dissolve, never pop out */
+        }
         p.age += dt;
-        if (p.age >= p.life || p.kill && p.age - p.killAge >= p.kill) return false;
-        if (p.age < 0) return true; /* tunnel frames wait their turn */
+        if (p.age >= p.life || p.kill && p.age - p.killAge >= p.kill) continue;
+        stage.parts[write++] = p;
+        if (p.age < 0) continue; /* tunnel frames wait their turn */
         p.x += p.vx * dt; p.y += p.vy * dt;
         var fade = Math.sin(Math.PI * p.age / p.life);
+        if (p.kill) fade *= smooth(clamp(1 - (p.age - p.killAge) / p.kill, 0, 1)); /* every object leaves by dissolving */
+        if (fade <= 0.004) continue; /* fully dissolved: nothing to paint */
+        /* simple kinds wholly off screen are not painted (they keep
+           ageing above, so they still leave by dissolving, never by
+           popping); full-frame kinds are never culled */
+        if (/^(polvere|stelle|bolle|scintille|neve|coriandoli|bokeh|bagliori|cerchi|pioggialuce|lucciolebg|campo|fiamme|foglie|cuori|prisma|solidi|emoji|alone|slancio|scie|meteore)$/.test(p.kind)) {
+          var margin = 180 + Math.abs(p.r || 0) * 4;
+          if (p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin) continue;
+        }
         ctx.globalAlpha = fade * (p.kind === "anelli" || p.kind === "bolle" ? 0.3 : 0.7);
         ctx.fillStyle = ctx.strokeStyle = p.kind === "stelle" ? "#fff" : S.accent;
         ctx.beginPath();
         if (p.kind.indexOf("ponte") === 0) {
-          bridgeDraw(ctx, p, W, H);
+          lightTrailDraw(ctx, p, W, H);
         } else if (p.kind === "alone") {
           var q = p.age / p.life, rr = p.r * (0.6 + 0.9 * (1 - Math.pow(1 - q, 3)));
           ctx.globalAlpha = Math.pow(Math.sin(Math.PI * Math.sqrt(q)), 2) * (settings.stageWorlds && PLUS_WORLDS[world.name] ? 0.18 : 0.38);
@@ -1042,7 +1479,12 @@
         } else if (p.kind === "bagliori") {
           var s1 = p.r * fade; ctx.lineWidth = 1.5; ctx.moveTo(p.x - s1, p.y); ctx.lineTo(p.x + s1, p.y); ctx.moveTo(p.x, p.y - s1); ctx.lineTo(p.x, p.y + s1); ctx.stroke();
         } else if (p.kind === "scie") {
-          ctx.globalAlpha = fade * 0.4; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.5, p.y); ctx.stroke();
+          var edge = smooth(clamp(Math.min(p.x, W - p.x) / (W * 0.14), 0, 1));
+          var sy = p.y + Math.sin(p.age * 1.35 + (p.hue || 0)) * 9;
+          var tailY = sy - Math.cos(p.age * 1.35 + (p.hue || 0)) * 4;
+          ctx.globalAlpha = fade * edge * 0.38; ctx.lineWidth = p.r; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(p.x, sy);
+          ctx.quadraticCurveTo(p.x - p.vx * 0.16, (sy + tailY) / 2, p.x - p.vx * 0.32, tailY); ctx.stroke();
         } else if (p.kind === "cerchi") {
           ctx.lineWidth = 1.5; ctx.globalAlpha = fade * 0.3; ctx.arc(p.x, p.y, p.r * (0.7 + p.age * 0.08), 0, 6.283 * Math.min(1, p.age / 2)); ctx.stroke();
         } else if (p.kind === "neve") {
@@ -1055,12 +1497,10 @@
           ctx.globalAlpha = fade * 0.3; ctx.fillRect(p.x - bw / 2, p.y - bar, bw, bar);
         } else if (p.kind === "laser") {
           var tip = p.x + Math.sin(p.age * 0.7 + p.hue) * W * 0.3;
-          ctx.lineWidth = 3; ctx.globalAlpha = fade * 0.3; ctx.moveTo(p.x, p.y); ctx.lineTo(tip, 0); ctx.stroke();
+          ctx.globalAlpha = fade * 0.55; ctx.arc(tip, H * 0.18, 3.5, 0, 6.283); ctx.fill();
         } else if (p.kind === "raggi") {
-          var a0 = p.r + p.age * 0.18, len = W;
-          ctx.globalAlpha = fade * 0.09; ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + Math.cos(a0) * len, p.y + Math.sin(a0) * len);
-          ctx.lineTo(p.x + Math.cos(a0 + 0.16) * len, p.y + Math.sin(a0 + 0.16) * len); ctx.fill();
+          var a0 = p.r + p.age * 0.18 + Math.sin(p.age * 0.45 + p.r) * 0.055, len = W; /* ray speed breathes, never constant */
+          ctx.globalAlpha = fade * 0.5; ctx.arc(p.x + Math.cos(a0) * W * 0.18, p.y + Math.sin(a0) * H * 0.18, 3, 0, 6.283); ctx.fill();
         } else if (p.kind === "griglia") {
           var floor = H - p.y;
           ctx.globalAlpha = fade * 0.35; ctx.lineWidth = 1.5;
@@ -1072,7 +1512,7 @@
           ctx.arc(p.x + Math.cos(ang) * rad, p.y + Math.sin(ang) * rad * 0.65, 1 + p.r / 45, 0, 6.283); ctx.fill();
         } else if (p.kind === "solidi") {
           /* a slowly turning wireframe cube */
-          var ra = p.age * 0.8 + p.hue, rb = p.age * 0.55 + p.hue, pts = [];
+          var ra = p.age * 0.8 + p.hue, rb = p.age * 0.55 + p.hue, pts = p._pts || (p._pts = []); pts.length = 0;
           for (var v = 0; v < 8; v++) {
             var X = v & 1 ? 1 : -1, Y = v & 2 ? 1 : -1, Z = v & 4 ? 1 : -1;
             var x1 = X * Math.cos(ra) - Z * Math.sin(ra), z1 = X * Math.sin(ra) + Z * Math.cos(ra);
@@ -1098,9 +1538,10 @@
           for (var x = 0; x <= W; x += 16) ctx.lineTo(x, p.y + Math.sin(x / 150 + p.x + p.age * 1.6) * p.r);
           ctx.stroke();
         } else if (p.kind === "meteore") {
-          var tail = ctx.createLinearGradient(p.x, p.y, p.x - p.vx * 0.35, p.y - p.vy * 0.35);
-          tail.addColorStop(0, "#fff"); tail.addColorStop(1, "rgba(255,255,255,0)");
-          ctx.strokeStyle = tail; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.35, p.y - p.vy * 0.35); ctx.stroke();
+          /* two fading segments instead of a fresh gradient per meteor */
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = p.r;
+          ctx.globalAlpha = fade * 0.75; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.18, p.y - p.vy * 0.18); ctx.stroke();
+          ctx.beginPath(); ctx.globalAlpha = fade * 0.3; ctx.moveTo(p.x - p.vx * 0.18, p.y - p.vy * 0.18); ctx.lineTo(p.x - p.vx * 0.35, p.y - p.vy * 0.35); ctx.stroke();
         } else if (p.kind === "coriandoli") {
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.age * 2 + p.hue);
           ctx.fillStyle = "hsl(" + p.hue + ",85%,65%)"; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.cos(p.age * 4 + p.hue)); ctx.restore();
@@ -1109,14 +1550,15 @@
           var bx = p.kind === "aurora" ? p.r * 0.6 : p.r, by = p.kind === "aurora" ? p.r * 2.2 : p.r;
           ctx.drawImage(glowSprite(), p.x - bx, p.y - by, bx * 2, by * 2);
         } else if (p.kind === "tunnel") {
-          var k = p.age / p.life, tw = W * (0.1 + k * k * 1.2), th = H * (0.1 + k * k * 1.2);
+          var k = smooth(p.age / p.life), tw = W * (0.1 + k * 1.2), th = H * (0.1 + k * 1.2); /* tunnel frame eases in and out, no constant zoom, no seam */
           ctx.lineWidth = 2; ctx.globalAlpha = fade * 0.4; ctx.strokeRect(p.x - tw / 2, p.y - th / 2, tw, th);
         } else if (p.kind === "costellazioni") {
           ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
-          stage.parts.forEach(function (q) {
-            var d = q.kind === p.kind ? Math.hypot(q.x - p.x, q.y - p.y) : 999;
-            if (d > 0 && d < 140) { ctx.globalAlpha = fade * (1 - d / 140) * 0.25; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-          });
+          if (!constel) { constel = stage._constel || (stage._constel = []); constel.length = 0; for (var cq = 0; cq < stage.parts.length; cq++) if (stage.parts[cq].kind === "costellazioni") { stage.parts[cq]._ci = constel.length; constel.push(stage.parts[cq]); } }
+          for (var ci = (p._ci || 0) + 1; ci < constel.length; ci++) {
+            var q = constel[ci], ddx = q.x - p.x, ddy = q.y - p.y, d2 = ddx * ddx + ddy * ddy;
+            if (d2 > 0 && d2 < 19600) { ctx.globalAlpha = fade * (1 - Math.sqrt(d2) / 140) * 0.25; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+          }
         } else if (p.kind === "pioggialuce") {
           ctx.globalAlpha = fade * 0.55; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.12, p.y - p.vy * 0.12); ctx.stroke();
         } else if (p.kind === "lucciolebg" || p.kind === "campo") {
@@ -1172,8 +1614,8 @@
         } else if (p.kind === "anelli") { p.r += 130 * dt; ctx.lineWidth = 2; ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.stroke(); }
         else if (p.kind === "scintille") { p.vx *= damping; p.vy *= damping; ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); ctx.stroke(); }
         else { ctx.arc(p.x, p.y, p.r, 0, 6.283); if (p.kind === "bolle") { ctx.lineWidth = 1.5; ctx.stroke(); } else ctx.fill(); }
-        return true;
-      });
+      }
+      stage.parts.length = write;
       stage.raf = requestAnimationFrame(stageFxFrame);
     }
 

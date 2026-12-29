@@ -107,13 +107,20 @@
     var coverHover = false;
     var coverAutoRaf = 0;
     var coverAutoAmount = 0;
-    var coverCur = { x: 0, y: 0 }, coverLast = 0;
+    var coverCur = { x: 0, y: 0 }, coverLast = 0, coverEls = null;
+    var coverIntensityValue = null, coverIntensity = 0, coverAutoClass = false;
     function coverAutoFrame(now) {
       coverAutoRaf = 0;
-      var box = $("coverBox"), halo = $("coverHalo");
+      if (!coverEls) coverEls = { box: $("coverBox"), halo: $("coverHalo") };
+      var box = coverEls.box, halo = coverEls.halo;
+      /* In Scena without the dock cover this loop used to write transforms
+         to a display:none cover every frame, competing with the flashes. */
+      /* Ambient/cover motion belongs to Player/Testi/Orologio only:
+         it must never move anything inside Scena, dock cover included. */
+      var coverSeen = settings.layout !== "devices" && settings.layout !== "stage" &&
+        !appEl.classList.contains("is-idle");
       var target = (settings.coverAutoMotion || (ambientOn() && settings.ambientMode === "swap")) && !coverHover &&
-        !document.hidden && !reducedMotionQuery.matches &&
-        settings.layout !== "devices" && !appEl.classList.contains("is-idle") ? 1 : 0;
+        !document.hidden && !reducedMotionQuery.matches && coverSeen ? 1 : 0;
       var dt = coverLast ? Math.min((now - coverLast) / 1000, 0.1) : 1 / 60;
       coverLast = now;
       coverAutoAmount += (target - coverAutoAmount) * (1 - Math.exp(-dt * 2.1));
@@ -122,29 +129,38 @@
         var t = now / 1000;
         var x = Math.sin(t * 0.42) * 0.55 + Math.sin(t * 0.17 + 1.3) * 0.25;
         var y = Math.cos(t * 0.34 + 0.6) * 0.5 + Math.sin(t * 0.21) * 0.22;
-        box.classList.add("auto-motion");
-        halo.classList.add("auto-motion");
-        var intensity = 0.3 + Math.pow(settings.coverMotionIntensity, 1.15) * 2.0;
+        if (!coverAutoClass) {
+          coverAutoClass = true;
+          box.classList.add("auto-motion"); halo.classList.add("auto-motion");
+        }
+        if (coverIntensityValue !== settings.coverMotionIntensity) {
+          coverIntensityValue = settings.coverMotionIntensity;
+          coverIntensity = 0.3 + Math.pow(settings.coverMotionIntensity, 1.15) * 2.0;
+        }
+        var intensity = coverIntensity;
         var follow = 1 - Math.exp(-dt * 4);
         coverCur.x += (x * 4.2 * intensity * coverAutoAmount - coverCur.x) * follow;
         coverCur.y += (-y * 4.2 * intensity * coverAutoAmount - coverCur.y) * follow;
-        box.style.setProperty("--ry", coverCur.x.toFixed(2) + "deg");
-        box.style.setProperty("--rx", coverCur.y.toFixed(2) + "deg");
-        halo.style.translate = ambientOn() ? "0px 0px" :
+        var ryText = coverCur.x.toFixed(2) + "deg", rxText = coverCur.y.toFixed(2) + "deg";
+        if (box._ry !== ryText) { box._ry = ryText; box.style.setProperty("--ry", ryText); }
+        if (box._rx !== rxText) { box._rx = rxText; box.style.setProperty("--rx", rxText); }
+        var haloText = ambientOn() ? "0px 0px" :
           (x * -8 * intensity * coverAutoAmount).toFixed(1) + "px " +
           (y * -8 * intensity * coverAutoAmount).toFixed(1) + "px";
+        if (halo._translate !== haloText) { halo._translate = haloText; halo.style.translate = haloText; }
       }
       if (target === 1 || coverAutoAmount > 0.001) {
         coverAutoRaf = requestAnimationFrame(coverAutoFrame);
       } else {
         coverLast = 0;
+        coverAutoClass = false;
         box.classList.remove("auto-motion");
         halo.classList.remove("auto-motion");
         if (!coverHover) {
           coverCur.x = coverCur.y = 0;
-          box.style.setProperty("--ry", "0deg");
-          box.style.setProperty("--rx", "0deg");
-          halo.style.translate = "0 0";
+          box._ry = "0deg"; box.style.setProperty("--ry", "0deg");
+          box._rx = "0deg"; box.style.setProperty("--rx", "0deg");
+          halo._translate = "0 0"; halo.style.translate = "0 0";
         }
       }
     }
@@ -154,8 +170,9 @@
     (function () {
       var wrap = $("coverWrap"), box = $("coverBox"), halo = $("coverHalo");
       wrap.addEventListener("pointermove", function (event) {
-        if (event.pointerType === "touch" || reducedMotionQuery.matches) return;
+        if (event.pointerType === "touch" || reducedMotionQuery.matches || settings.layout === "stage") return;
         coverHover = true;
+        coverAutoClass = false;
         var rect = box.getBoundingClientRect();
         var x = clamp((event.clientX - rect.left) / rect.width - 0.5, -0.6, 0.6);
         var y = clamp((event.clientY - rect.top) / rect.height - 0.5, -0.6, 0.6);
@@ -163,17 +180,20 @@
         halo.classList.remove("auto-motion");
         box.classList.add("tracking");
         coverCur.x = x * 7; coverCur.y = -y * 7;
-        box.style.setProperty("--ry", coverCur.x.toFixed(2) + "deg");
-        box.style.setProperty("--rx", coverCur.y.toFixed(2) + "deg");
-        halo.style.translate = (x * -10).toFixed(1) + "px " + (y * -10).toFixed(1) + "px";
+        box._ry = coverCur.x.toFixed(2) + "deg";
+        box.style.setProperty("--ry", box._ry);
+        box._rx = coverCur.y.toFixed(2) + "deg";
+        box.style.setProperty("--rx", box._rx);
+        halo._translate = (x * -10).toFixed(1) + "px " + (y * -10).toFixed(1) + "px";
+        halo.style.translate = halo._translate;
       });
       wrap.addEventListener("pointerleave", function () {
         coverHover = false;
         box.classList.remove("tracking");
         if (!settings.coverAutoMotion && !ambientOn()) {
-          box.style.setProperty("--ry", "0deg");
-          box.style.setProperty("--rx", "0deg");
-          halo.style.translate = "0 0";
+          box._ry = "0deg"; box.style.setProperty("--ry", "0deg");
+          box._rx = "0deg"; box.style.setProperty("--rx", "0deg");
+          halo._translate = "0 0"; halo.style.translate = "0 0";
         }
         updateCoverAutoMotion();
       });
@@ -184,11 +204,35 @@
     var ambientRaf = 0;
     var ambientAmount = 0;
     var ambientLast = 0;
+    var ambientVarCache = {};
+    function setAmbientVar(name, value) {
+      if (ambientVarCache[name] !== value) {
+        ambientVarCache[name] = value;
+        appEl.style.setProperty(name, value);
+      }
+    }
+    function ambientCycleParam(c, salt) {
+      var v = Math.sin(c * 127.1 + salt * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    }
+    function ambientDyn(cycle, blend, salt, lo, hi) {
+      var a = lo + ambientCycleParam(cycle - 1, salt) * (hi - lo);
+      var b = lo + ambientCycleParam(cycle, salt) * (hi - lo);
+      return a + (b - a) * blend;
+    }
     function ambientFrame(now) {
       ambientRaf = 0;
+      if (settings.layout === "stage") {
+        /* Zero stale Player vars synchronously: a later morph must
+           never photograph an old ambient pose. */
+        ["--amb-x","--amb-y","--amb-ry","--amb-rx","--amb-s","--amb-bounce","--amb-swap","--amb-arc","--amb-orbit-x","--amb-orbit-y","--amb-wave1","--amb-wave2","--amb-wave3","--amb-depth","--amb-wave-x","--amb-wave-rot"].forEach(function (n) { setAmbientVar(n, n.indexOf("ry") > 0 || n.indexOf("rx") > 0 || n.indexOf("rot") > 0 ? "0deg" : n === "--amb-s" || n === "--amb-swap" || n === "--amb-depth" ? "0" : "0px"); });
+        setAmbientVar("--amb-dist", "42.75");
+        ambientAmount = 0; ambientLast = 0; return;
+      }
       var target = ambientOn() && !document.hidden &&
         !reducedMotionQuery.matches ? 1 : 0;
       if (liveActive) ambientAmount = 0; /* another mode owns the stage */
+      if (!target && ambientAmount === 0 && !liveActive) { ambientLast = 0; return; }
       var dt = ambientLast ? Math.min((now - ambientLast) / 1000, 0.1) : 1 / 60;
       ambientLast = now;
       ambientAmount += (target - ambientAmount) * (1 - Math.exp(-dt * 1.8));
@@ -198,42 +242,33 @@
       var y = (Math.cos(t * 0.26 + 0.8) * 5.5 + Math.sin(t * 0.17) * 3) * ambientAmount;
       var ry = (Math.sin(t * 0.23 + 0.4) * 1.9) * ambientAmount;
       var rx = (Math.cos(t * 0.19 + 1.1) * 1.4) * ambientAmount;
-      appEl.style.setProperty("--amb-x", x.toFixed(2) + "px");
-      appEl.style.setProperty("--amb-y", y.toFixed(2) + "px");
-      appEl.style.setProperty("--amb-ry", ry.toFixed(2) + "deg");
-      appEl.style.setProperty("--amb-rx", rx.toFixed(2) + "deg");
+      setAmbientVar("--amb-x", x.toFixed(2) + "px");
+      setAmbientVar("--amb-y", y.toFixed(2) + "px");
+      setAmbientVar("--amb-ry", ry.toFixed(2) + "deg");
+      setAmbientVar("--amb-rx", rx.toFixed(2) + "deg");
       var sc = (Math.sin(t * 0.21 + 2.2) * 0.038) * ambientAmount;
-      var bounce = (Math.abs(Math.sin(t * 0.85)) * -7 + Math.sin(t * 0.37) * 3) * ambientAmount;
-      appEl.style.setProperty("--amb-s", sc.toFixed(4));
-      appEl.style.setProperty("--amb-bounce", bounce.toFixed(2) + "px");
+      var bounce = ((Math.cos(t * 1.7) - 1) * 3.5 + Math.sin(t * 0.37) * 3) * ambientAmount; /* smooth, no velocity cusp */
+      setAmbientVar("--amb-s", sc.toFixed(4));
+      setAmbientVar("--amb-bounce", bounce.toFixed(2) + "px");
       var cycle = Math.floor(t / 28);
-      function cycleParam(c, salt) {
-        var v = Math.sin(c * 127.1 + salt * 311.7) * 43758.5453;
-        return v - Math.floor(v);
-      }
       var blendRaw = Math.min(1, (t - cycle * 28) / 5);
       var blend = blendRaw * blendRaw * (3 - 2 * blendRaw);
-      function dyn(salt, lo, hi) {
-        var a = lo + cycleParam(cycle - 1, salt) * (hi - lo);
-        var b = lo + cycleParam(cycle, salt) * (hi - lo);
-        return a + (b - a) * blend;
-      }
-      var dist = dyn(1, 41, 44.5);
-      var arcAmp = dyn(2, 30, 72);
+      var dist = ambientDyn(cycle, blend, 1, 41, 44.5);
+      var arcAmp = ambientDyn(cycle, blend, 2, 30, 72);
       var swapRaw = (Math.sin(t * (Math.PI * 2 / 28) - Math.PI / 2) + 1) / 2;
       var swap = swapRaw * swapRaw * (3 - 2 * swapRaw) * ambientAmount;
       var arc = Math.sin(swapRaw * Math.PI) * arcAmp * ambientAmount;
-      appEl.style.setProperty("--amb-swap", swap.toFixed(4));
-      appEl.style.setProperty("--amb-arc", arc.toFixed(2) + "px");
-      appEl.style.setProperty("--amb-dist", dist.toFixed(2));
-      appEl.style.setProperty("--amb-orbit-x", (Math.sin(t * 0.24) * 120 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-orbit-y", (Math.cos(t * 0.24) * 58 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-wave1", (Math.sin(t * 0.7) * 22 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-wave2", (Math.sin(t * 0.7 + 1.1) * 22 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-wave3", (Math.sin(t * 0.7 + 2.2) * 22 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-depth", (Math.cos(t * 0.24) * ambientAmount).toFixed(3));
-      appEl.style.setProperty("--amb-wave-x", (Math.sin(t * 0.35 + 0.6) * 34 * ambientAmount).toFixed(1) + "px");
-      appEl.style.setProperty("--amb-wave-rot", (Math.cos(t * 0.7) * 1.6 * ambientAmount).toFixed(2) + "deg");
+      setAmbientVar("--amb-swap", swap.toFixed(4));
+      setAmbientVar("--amb-arc", arc.toFixed(2) + "px");
+      setAmbientVar("--amb-dist", dist.toFixed(2));
+      setAmbientVar("--amb-orbit-x", (Math.sin(t * 0.24) * 120 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-orbit-y", (Math.cos(t * 0.24) * 58 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-wave1", (Math.sin(t * 0.7) * 22 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-wave2", (Math.sin(t * 0.7 + 1.1) * 22 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-wave3", (Math.sin(t * 0.7 + 2.2) * 22 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-depth", (Math.cos(t * 0.24) * ambientAmount).toFixed(3));
+      setAmbientVar("--amb-wave-x", (Math.sin(t * 0.35 + 0.6) * 34 * ambientAmount).toFixed(1) + "px");
+      setAmbientVar("--amb-wave-rot", (Math.cos(t * 0.7) * 1.6 * ambientAmount).toFixed(2) + "deg");
       if (target === 1 || ambientAmount > 0.001 || liveActive) {
         ambientRaf = requestAnimationFrame(ambientFrame);
       } else ambientLast = 0;
@@ -249,6 +284,20 @@
     var LIVE_OMEGA = 1.7;
     var liveSprings = {};
     var liveActive = false, liveRaf = 0, liveLast = 0, liveTime = 0;
+    var LIVE_KEYS = ["x", "y", "s", "rx", "ry", "o"];
+    var liveEls = null, liveTargetPool = null;
+    function liveElements() {
+      if (!liveEls) liveEls = LIVE_IDS.map(function (id) { return $(id); });
+      return liveEls;
+    }
+    function writeLiveTarget(id, values, yOverride) {
+      var target = liveTargetPool[id];
+      for (var ki = 0; ki < LIVE_KEYS.length; ki++) {
+        var k = LIVE_KEYS[ki];
+        target[k] = values && values[k] != null ? values[k] : LIVE_REST[k];
+      }
+      if (yOverride != null) target.y = yOverride;
+    }
 
     function liveMode() {
       return ambientOn() && settings.ambientMode !== "swap" &&
@@ -263,8 +312,8 @@
         var m = new DOMMatrix(css);
         start.x = m.m41; start.y = m.m42; start.s = Math.hypot(m.m11, m.m12, m.m13) || 1;
       }
-      var spring = liveSprings[id] = { p: start, v: {} };
-      for (var k in LIVE_REST) spring.v[k] = 0;
+      var spring = liveSprings[id] = { p: start, v: {}, el: $(id) };
+      for (var ki = 0; ki < LIVE_KEYS.length; ki++) spring.v[LIVE_KEYS[ki]] = 0;
       return spring;
     }
 
@@ -275,14 +324,21 @@
     }
 
     function liveTargets(t) {
-      var out = {};
-      function set(id, values) { out[id] = Object.assign({}, LIVE_REST, values); }
-      LIVE_IDS.forEach(function (id) { set(id, {}); });
+      /* Pooled targets: the same twelve objects every frame, reset to rest
+         and overwritten with exactly the values a fresh object would hold. */
+      if (!liveTargetPool) {
+        liveTargetPool = {};
+        for (var pi = 0; pi < LIVE_IDS.length; pi++) liveTargetPool[LIVE_IDS[pi]] = Object.assign({}, LIVE_REST);
+      }
+      var out = liveTargetPool;
+      function set(id, values) { writeLiveTarget(id, values); }
+      for (var ri = 0; ri < LIVE_IDS.length; ri++) writeLiveTarget(LIVE_IDS[ri], null);
       if (!liveMode() || settings.layout === "devices") return out;
 
       var mode = settings.ambientMode;
-      var unit = Math.min(window.innerWidth, window.innerHeight * 1.6) / 100;
-      var stacked = window.innerWidth < 1024 && !(window.innerWidth >= 700 && window.innerHeight <= 620);
+      var unit = Math.min(window.innerWidth, window.innerHeight * 1.6) / 100 * (shortPhone ? 0.55 : 1);
+      var shortPhone = window.innerHeight <= 700 && coarsePointerQuery.matches;
+      var stacked = window.innerWidth < 1024 || shortPhone; /* short landscape phones: no sideways push past the edge */
       var idle = appEl.classList.contains("is-idle");
 
       /* Clock and idle: one single object, moved as a whole. */
@@ -310,7 +366,7 @@
         if (lyrics) cy = (cover.offsetTop + info.offsetTop + info.offsetHeight) / 2;
         function heroPart(id, el) {
           var dy = lyrics ? (hero.s - 1) * (el.offsetTop + el.offsetHeight / 2 - cy) : 0;
-          set(id, Object.assign({}, hero, { y: (hero.y || 0) + dy }));
+          writeLiveTarget(id, hero, (hero.y || 0) + dy);
         }
         heroPart("coverWrap", cover);
         if (lyrics) {
@@ -369,7 +425,13 @@
 
     /* Hand the elements back to CSS. */
     function liveRelease() {
-      LIVE_IDS.forEach(function (id) { $(id).style.transform = ""; $(id).style.opacity = ""; });
+      var els = liveElements();
+      for (var i = 0; i < els.length; i++) {
+        els[i].style.transform = "";
+        els[i].style.opacity = "";
+        els[i]._liveTransform = "";
+        els[i]._liveOpacity = "";
+      }
       liveSprings = {};
       liveActive = false;
       liveLast = 0;
@@ -386,9 +448,11 @@
       var targets = liveTargets(liveTime);
       var decay = Math.exp(-LIVE_OMEGA * dt);
       var moving = false;
-      LIVE_IDS.forEach(function (id) {
-        var el = $(id), spring = liveSpring(id);
-        for (var k in LIVE_REST) {
+      var els = liveElements();
+      for (var ii = 0; ii < LIVE_IDS.length; ii++) {
+        var id = LIVE_IDS[ii], el = els[ii], spring = liveSpring(id);
+        for (var ki = 0; ki < LIVE_KEYS.length; ki++) {
+          var k = LIVE_KEYS[ki];
           var goal = targets[id][k];
           var d = spring.p[k] - goal;
           var j = (spring.v[k] + LIVE_OMEGA * d) * dt;
@@ -398,14 +462,16 @@
           if (Math.abs(spring.p[k] - goal) > eps || Math.abs(spring.v[k]) > eps) moving = true;
         }
         var p = spring.p;
-        el.style.transform = "translate3d(" + p.x.toFixed(2) + "px," + p.y.toFixed(2) + "px,0) rotateX(" +
+        var transform = "translate3d(" + p.x.toFixed(2) + "px," + p.y.toFixed(2) + "px,0) rotateX(" +
           p.rx.toFixed(3) + "deg) rotateY(" + p.ry.toFixed(3) + "deg) scale(" + p.s.toFixed(4) + ")";
+        if (el._liveTransform !== transform) { el._liveTransform = transform; el.style.transform = transform; }
         /* Opacity only where nothing else owns it. */
         if (id === "coverWrap" || id === "infoBlock" || id === "lyricsPanel") {
           var hiddenPanel = id === "lyricsPanel" && appEl.classList.contains("no-lyrics");
-          el.style.opacity = hiddenPanel || p.o > 0.999 ? "" : p.o.toFixed(3);
+          var opacity = hiddenPanel || p.o > 0.999 ? "" : p.o.toFixed(3);
+          if (el._liveOpacity !== opacity) { el._liveOpacity = opacity; el.style.opacity = opacity; }
         }
-      });
+      }
       if (wanted || moving) {
         liveRaf = requestAnimationFrame(liveFrame);
         return;

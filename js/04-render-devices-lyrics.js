@@ -4,60 +4,71 @@
       if (S.override.status) return S.override.status === "playing";
       return !!(S.playback && S.playback.isPlaying);
     }
+    var layoutStyleBtns = null, layoutAmbientBtns = null, layoutNavBtns = null;
+    var renderedLayoutClass = "";
     function renderLayout() {
-      appEl.classList.remove("layout-duo", "layout-lyrics", "layout-clock", "layout-devices", "layout-stage");
-      appEl.classList.add("layout-" + settings.layout);
-      appEl.classList.toggle("clock-on", settings.showClock);
-      $("toggleStageEmoji").setAttribute("aria-checked", settings.stageEmoji ? "true" : "false");
-      $("toggleStageNext").setAttribute("aria-checked", settings.stageNext !== false ? "true" : "false");
-      appEl.classList.toggle("stage-nonext", settings.stageNext === false);
-      appEl.classList.toggle("stage-cinema", settings.stageStyle === "cinema");
-      document.querySelectorAll("[data-stage-style]").forEach(function (b) {
+      var layoutClass = "layout-" + settings.layout;
+      if (renderedLayoutClass !== layoutClass || !appEl.classList.contains(layoutClass)) {
+        appEl.classList.remove("layout-duo", "layout-lyrics", "layout-clock", "layout-devices", "layout-stage");
+        appEl.classList.add(layoutClass);
+        renderedLayoutClass = layoutClass;
+      }
+      toggleClassIfChanged(appEl, "clock-on", settings.showClock);
+      setAttrIfChanged($("toggleStageEmoji"), "aria-checked", settings.stageEmoji ? "true" : "false");
+      setAttrIfChanged($("toggleStageNext"), "aria-checked", settings.stageNext ? "true" : "false");
+      toggleClassIfChanged(appEl, "stage-nonext", settings.stageNext === false);
+      toggleClassIfChanged(appEl, "stage-cinema", settings.stageStyle === "cinema");
+      (layoutStyleBtns || (layoutStyleBtns = document.querySelectorAll("[data-stage-style]"))).forEach(function (b) {
         var on = b.dataset.stageStyle === settings.stageStyle;
-        b.style.background = on ? "#fff" : ""; b.style.color = on ? "#000" : "";
+        setAttrIfChanged(b, "aria-pressed", on ? "true" : "false");
+        var bg = on ? "#fff" : "", fg = on ? "#000" : "";
+        if (b._selBg !== bg) { b._selBg = bg; b.style.background = bg; }
+        if (b._selFg !== fg) { b._selFg = fg; b.style.color = fg; }
       });
-      $("toggleStageReactive").setAttribute("aria-checked", settings.stageReactive ? "true" : "false");
-      $("toggleStageChorus").setAttribute("aria-checked", settings.stageChorus ? "true" : "false");
-      $("toggleStageArc").setAttribute("aria-checked", settings.stageArc ? "true" : "false");
-      $("toggleStageBeat").setAttribute("aria-checked", settings.stageBeat ? "true" : "false");
+      setAttrIfChanged($("toggleStageReactive"), "aria-checked", settings.stageReactive ? "true" : "false");
+      setAttrIfChanged($("toggleStageChorus"), "aria-checked", settings.stageChorus ? "true" : "false");
+      setAttrIfChanged($("toggleStageArc"), "aria-checked", settings.stageArc ? "true" : "false");
+      setAttrIfChanged($("toggleStageBeat"), "aria-checked", settings.stageBeat ? "true" : "false");
       var stageSlider = $("stageIntensity");
-      stageSlider.value = Math.round(settings.stageIntensity * 100);
+      if (Number(stageSlider.value) !== Math.round(settings.stageIntensity * 100)) stageSlider.value = Math.round(settings.stageIntensity * 100);
       paintRange(stageSlider, settings.stageIntensity);
-      $("stageIntensityVal").textContent = Math.round(settings.stageIntensity * 100) + "%";
+      setTextIfChanged($("stageIntensityVal"), Math.round(settings.stageIntensity * 100) + "%");
       [["stageCover", "stage-cover", "toggleStageCover"], ["stageBar", "stage-bar", "toggleStageBar"],
        ["stageControls", "stage-controls", "toggleStageControls"]].forEach(function (o) {
-        appEl.classList.toggle(o[1], settings[o[0]]);
-        $(o[2]).setAttribute("aria-checked", settings[o[0]] ? "true" : "false");
+        toggleClassIfChanged(appEl, o[1], settings[o[0]]);
+        setAttrIfChanged($(o[2]), "aria-checked", settings[o[0]] ? "true" : "false");
       });
-      appEl.classList.toggle("lyrics-minimal", settings.lyricsHideControls);
-      appEl.classList.toggle("duo-no-text", !settings.showPlayerLyrics);
-      document.querySelectorAll("[data-ambient-mode]").forEach(function (b) {
+      toggleClassIfChanged(appEl, "lyrics-minimal", settings.lyricsHideControls);
+      toggleClassIfChanged(appEl, "duo-no-text", !settings.showPlayerLyrics);
+      (layoutAmbientBtns || (layoutAmbientBtns = document.querySelectorAll("[data-ambient-mode]"))).forEach(function (b) {
         var on = b.dataset.ambientMode === settings.ambientMode;
-        b.style.background = on ? "#fff" : "";
-        b.style.color = on ? "#000" : "";
+        setAttrIfChanged(b, "aria-pressed", on ? "true" : "false");
+        var bg = on ? "#fff" : "", fg = on ? "#000" : "";
+        if (b._selBg !== bg) { b._selBg = bg; b.style.background = bg; }
+        if (b._selFg !== fg) { b._selFg = fg; b.style.color = fg; }
       });
-      document.querySelectorAll("[data-layout-btn]").forEach(function (btn) {
+      (layoutNavBtns || (layoutNavBtns = document.querySelectorAll("[data-layout-btn]"))).forEach(function (btn) {
         var active = btn.dataset.layoutBtn === settings.layout;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("aria-pressed", active ? "true" : "false");
+        toggleClassIfChanged(btn, "active", active);
+        setAttrIfChanged(btn, "aria-pressed", active ? "true" : "false");
       });
-      $("backdrop").classList.toggle("no-blur", !settings.blurBackground);
-      $("toggleBlur").setAttribute("aria-checked", settings.blurBackground ? "true" : "false");
-      $("toggleClock").setAttribute("aria-checked", settings.showClock ? "true" : "false");
-      $("toggleCoverAuto").setAttribute("aria-checked", settings.coverAutoMotion ? "true" : "false");
-      $("toggleLyricsMinimal").setAttribute("aria-checked", settings.lyricsHideControls ? "true" : "false");
-      $("togglePlayerLyrics").setAttribute("aria-checked", settings.showPlayerLyrics ? "true" : "false");
-      $("toggleAmbient").setAttribute("aria-checked", settings.ambientMotion ? "true" : "false");
+      toggleClassIfChanged($("backdrop"), "no-blur", !settings.blurBackground);
+      setAttrIfChanged($("toggleBlur"), "aria-checked", settings.blurBackground ? "true" : "false");
+      setAttrIfChanged($("toggleClock"), "aria-checked", settings.showClock ? "true" : "false");
+      setAttrIfChanged($("toggleCoverAuto"), "aria-checked", settings.coverAutoMotion ? "true" : "false");
+      setAttrIfChanged($("toggleLyricsMinimal"), "aria-checked", settings.lyricsHideControls ? "true" : "false");
+      setAttrIfChanged($("togglePlayerLyrics"), "aria-checked", settings.showPlayerLyrics ? "true" : "false");
+      setAttrIfChanged($("toggleAmbient"), "aria-checked", settings.ambientMotion ? "true" : "false");
       var intensitySlider = $("coverMotionIntensity");
-      intensitySlider.value = Math.round(settings.coverMotionIntensity * 100);
+      if (Number(intensitySlider.value) !== Math.round(settings.coverMotionIntensity * 100)) intensitySlider.value = Math.round(settings.coverMotionIntensity * 100);
       paintRange(intensitySlider, settings.coverMotionIntensity);
-      $("coverMotionIntensityVal").textContent = Math.round(settings.coverMotionIntensity * 100) + "%";
+      setTextIfChanged($("coverMotionIntensityVal"), Math.round(settings.coverMotionIntensity * 100) + "%");
       var slider = $("syncOffset");
-      slider.value = settings.syncOffsetMs;
+      if (Number(slider.value) !== settings.syncOffsetMs) slider.value = settings.syncOffsetMs;
       paintRange(slider, (settings.syncOffsetMs + SYNC_LIMIT_MS) / (2 * SYNC_LIMIT_MS));
-      $("syncOffsetVal").textContent =
+      setTextIfChanged($("syncOffsetVal"),
         (settings.syncOffsetMs > 0 ? "+" : "") +
-        (settings.syncOffsetMs / 1000).toFixed(1).replace(".", ",") + " s";
+        (settings.syncOffsetMs / 1000).toFixed(1).replace(".", ",") + " s");
       updateNoLyricsClass();
       if (settings.layout === "devices") renderDevices();
       /* Inside a morph the pill must already be in its final spot when the
@@ -69,70 +80,147 @@
           !document.documentElement.classList.contains("vt-run")) {
         requestAnimationFrame(function () { measureLyrics(true); });
       }
+      /* The cover drift parks itself while Scena hides the cover; any
+         layout or stage-cover change may make it visible again. */
+      if (typeof updateCoverAutoMotion === "function") updateCoverAutoMotion();
     }
+    /* Slider drags fire many input events before one paint. The setting
+       itself is updated immediately by the handler (effects follow it);
+       the synchronous localStorage write and the full settings render are
+       coalesced into the next animation frame, before that paint, so the
+       visible result and the saved value are the same with far less work
+       competing with the drag. */
+    var settingsRenderRaf = 0;
+    function scheduleSaveAndRender() {
+      if (settingsRenderRaf) return;
+      settingsRenderRaf = requestAnimationFrame(function () {
+        settingsRenderRaf = 0;
+        saveSettings();
+        renderLayout();
+      });
+    }
+    function flushSaveAndRender() {
+      if (!settingsRenderRaf) return;
+      cancelAnimationFrame(settingsRenderRaf);
+      settingsRenderRaf = 0;
+      saveSettings();
+      renderLayout();
+    }
+    window.addEventListener("pagehide", flushSaveAndRender);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) flushSaveAndRender();
+    });
     function updateNoLyricsClass() {
       var noLyrics = S.lyrics.status === "ready" && S.lyrics.lines.length === 0;
-      appEl.classList.toggle("no-lyrics", noLyrics);
+      toggleClassIfChanged(appEl, "no-lyrics", noLyrics);
       /* Scena without any lyrics looks exactly like Testi without lyrics. */
       if (settings.layout === "stage") {
-        appEl.classList.toggle("layout-stage", !noLyrics);
-        appEl.classList.toggle("layout-lyrics", noLyrics);
+        toggleClassIfChanged(appEl, "layout-stage", !noLyrics);
+        toggleClassIfChanged(appEl, "layout-lyrics", noLyrics);
       }
-      appEl.classList.toggle("instrumental", !!(noLyrics && S.lyrics.instrumental));
+      toggleClassIfChanged(appEl, "instrumental", !!(noLyrics && S.lyrics.instrumental));
       applyAmbientClasses();
     }
     /* In Scena the ambient motion does not exist: any transform on #main
        would drag the full screen (fixed) backgrounds along with it. */
-    function ambientOn() { return settings.ambientMotion && !appEl.classList.contains("layout-stage"); }
+    function ambientOn() { return settings.ambientMotion && settings.layout !== "stage" && !appEl.classList.contains("layout-stage"); }
+    var AMBIENT_MODES = ["swap", "zoom", "orbit", "wave", "cascade"];
     function applyAmbientClasses() {
       var on = ambientOn(), was = appEl.classList.contains("ambient");
-      appEl.classList.toggle("ambient", on);
-      ["swap","zoom","orbit","wave","cascade"].forEach(function (m) {
-        appEl.classList.toggle("amb-" + m, on && settings.ambientMode === m);
-      });
+      toggleClassIfChanged(appEl, "ambient", on);
+      for (var mi = 0; mi < AMBIENT_MODES.length; mi++) {
+        var m = AMBIENT_MODES[mi];
+        toggleClassIfChanged(appEl, "amb-" + m, on && settings.ambientMode === m);
+      }
       if (was !== on && typeof updateAmbientMotion === "function") { updateAmbientMotion(); updateCoverAutoMotion(); }
     }
     function paintRange(input, ratio) {
-      var r = clamp(ratio, 0, 1);
+      /* Normalize from the control itself: intensity sliders start at
+         10, not 0, so their stored 0.1 must still paint an empty fill
+         at the minimum. The passed ratio remains a fallback. */
+      var min = Number(input.min), max = Number(input.max), value = Number(input.value);
+      var r = isFinite(min) && isFinite(max) && isFinite(value) && max > min
+        ? clamp((value - min) / (max - min), 0, 1)
+        : clamp(ratio, 0, 1);
       /* Sync fill to the thumb centre: the thumb travels inset by its
          radius, so a plain percentage fill drifts away from the dot
          near the ends. With the cap radius equal to the bar half-height
          the fill reaches exactly both rounded edges. */
-      var thumb = 14;
-      var width = input.clientWidth || 0;
+      var thumb = input.id === "seekBar" ? 14 : 23;
+      /* Width cached: reading clientWidth every frame, right after the
+         previous frame wrote the fill width, forces a layout each time. */
+      input._rangeRatio = r;
+      if (input._pw == null) {
+        input._pw = input.clientWidth || 0;
+        var repaintRange = function () {
+          var nextWidth = input.clientWidth || 0;
+          if (nextWidth === input._pw) return;
+          input._pw = nextWidth;
+          paintRange(input, input._rangeRatio);
+        };
+        if (window.ResizeObserver) new ResizeObserver(repaintRange).observe(input);
+        else window.addEventListener("resize", repaintRange);
+      } else if (!input._pw && input.clientWidth) {
+        input._pw = input.clientWidth;
+      }
+      var width = input._pw;
       var pct = width > thumb ? ((thumb / 2 + r * (width - thumb)) / width) * 100 : r * 100;
       if (input.id === "seekBar") {
-        var fill = document.getElementById("seekFill");
+        var fill = input._fill || (input._fill = document.getElementById("seekFill"));
         if (fill) {
           var fillPct = width > thumb ? ((thumb + r * (width - thumb)) / width) * 100 : r * 100;
-          fill.style.width = fillPct + "%";
+          if (Math.abs((fill._pct || -1) - fillPct) > 0.01) { fill._pct = fillPct; fill.style.width = fillPct + "%"; }
         }
-        input.style.background = "transparent";
+        if (input._bg !== "transparent") { input._bg = "transparent"; input.style.background = "transparent"; }
         return;
       }
-      input.style.background =
-        "radial-gradient(circle at " + pct + "% 50%, var(--accent) 0, var(--accent) calc(var(--range-h, 5px) / 2), transparent calc(var(--range-h, 5px) / 2 + 0.5px)), " +
-        "linear-gradient(90deg, var(--accent) " + pct + "%, rgba(255,255,255,0.22) " + pct + "%)";
+      /* Exact endpoints: no coloured stub at the minimum and a fully
+         coloured track at the maximum. Between them the fill ends at
+         the thumb centre, with a small cap keeping the join round. */
+      var bg = r <= 0
+        ? "linear-gradient(90deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.22) 100%)"
+        : r >= 1
+          ? "linear-gradient(90deg, color-mix(in srgb, var(--accent) 72%, #fff) 0%, var(--accent) 100%)"
+          : "radial-gradient(circle at " + pct + "% 50%, var(--accent) 0, var(--accent) calc(var(--range-h, 5px) / 2), transparent calc(var(--range-h, 5px) / 2 + 0.5px)), " +
+            "linear-gradient(90deg, color-mix(in srgb, var(--accent) 72%, #fff) 0%, var(--accent) " + pct + "%, rgba(255,255,255,0.22) " + pct + "%)";
+      /* backgroundImage, never the background shorthand: the shorthand
+         resets background-size to auto on every repaint, which turned
+         the 7px track into a full-height beige slab after the first
+         settings render. Size/position are reasserted every paint. */
+      if (input._rangeBg !== bg) { input._rangeBg = bg; input.style.backgroundImage = bg; }
       input.style.backgroundRepeat = "no-repeat";
-      input.style.backgroundSize = "100% var(--range-h, 5px), 100% var(--range-h, 5px)";
+      input.style.backgroundSize = "100% 7px, 100% 7px";
       input.style.backgroundPosition = "center, center";
+      input.style.backgroundClip = "padding-box";
     }
 
+    var renderedTitleKey = null, renderedArtists = null;
     function renderTrack() {
       var state = S.playback;
       if (!state) return;
       var idle = state.status === "idle" || !state.trackUri;
-      appEl.classList.toggle("is-idle", idle);
-      appEl.classList.toggle("paused", !effectivePlaying());
-      var titleEl = $("trackTitle");
-      titleEl.textContent = state.trackName || "—";
-      if (state.isExplicit) {
-        var badge = document.createElement("span");
-        badge.className = "explicit-badge";
-        badge.textContent = "E";
-        titleEl.appendChild(badge);
+      toggleClassIfChanged(appEl, "is-idle", idle);
+      toggleClassIfChanged(appEl, "paused", !effectivePlaying());
+      /* Polls arrive every few seconds with the same track: rewriting the
+         title node (and recreating the badge) each time was pure layout
+         work in the middle of the stage animations. */
+      var titleKey = (state.trackName || "—") + "\u0001" + (state.isExplicit ? "1" : "0");
+      if (titleKey !== renderedTitleKey) {
+        renderedTitleKey = titleKey;
+        var titleEl = $("trackTitle");
+        titleEl.textContent = state.trackName || "—";
+        if (state.isExplicit) {
+          var badge = document.createElement("span");
+          badge.className = "explicit-badge";
+          badge.textContent = "E";
+          titleEl.appendChild(badge);
+        }
       }
-      $("artistName").textContent = state.artists.join(", ");
+      var artists = state.artists.join(", ");
+      if (artists !== renderedArtists) {
+        renderedArtists = artists;
+        $("artistName").textContent = artists;
+      }
       setCover(state.coverUrl, state.trackName);
       renderContextChip();
       renderControls();
@@ -143,10 +231,10 @@
     function renderContextChip() {
       var chip = $("contextChip");
       if (S.contextName) {
-        $("contextName").textContent = S.contextName;
-        chip.classList.remove("hidden");
+        setTextIfChanged($("contextName"), S.contextName);
+        toggleClassIfChanged(chip, "hidden", false);
       } else {
-        chip.classList.add("hidden");
+        toggleClassIfChanged(chip, "hidden", true);
       }
     }
     function resolveContextName(state) {
@@ -190,73 +278,84 @@
       renderContextChip();
     }
 
+    var renderedControlsKey = null;
     function renderControls() {
       var state = S.playback || {};
       var playing = effectivePlaying();
-      $("playIcon").classList.toggle("hidden", playing);
-      $("pauseIcon").classList.toggle("hidden", !playing);
-      $("playBtn").setAttribute("aria-label", playing ? "Pausa" : "Riproduci");
-      appEl.classList.toggle("paused", !playing);
+      var shuffle0 = S.override.shuffle != null ? S.override.shuffle : !!state.shuffle;
+      var repeat0 = S.override.repeatMode || state.repeatMode || "off";
+      var controlsKey = (playing ? "1" : "0") + (shuffle0 ? "1" : "0") + repeat0 +
+        (S.awaiting ? S.awaiting.dir : 0);
+      if (controlsKey === renderedControlsKey) return;
+      renderedControlsKey = controlsKey;
+      toggleClassIfChanged($("playIcon"), "hidden", playing);
+      toggleClassIfChanged($("pauseIcon"), "hidden", !playing);
+      setAttrIfChanged($("playBtn"), "aria-label", playing ? "Pausa" : "Riproduci");
+      toggleClassIfChanged(appEl, "paused", !playing);
 
       var shuffle = S.override.shuffle != null ? S.override.shuffle : !!state.shuffle;
       var shuffleBtn = $("shuffleBtn");
-      shuffleBtn.classList.toggle("active", shuffle);
-      shuffleBtn.setAttribute("aria-pressed", shuffle ? "true" : "false");
-      shuffleBtn.setAttribute("aria-label", shuffle ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale");
+      toggleClassIfChanged(shuffleBtn, "active", shuffle);
+      setAttrIfChanged(shuffleBtn, "aria-pressed", shuffle ? "true" : "false");
+      setAttrIfChanged(shuffleBtn, "aria-label", shuffle ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale");
 
       var repeatMode = S.override.repeatMode || state.repeatMode || "off";
       var repeatBtn = $("repeatBtn");
-      repeatBtn.classList.toggle("active", repeatMode !== "off");
-      repeatBtn.setAttribute("aria-pressed", repeatMode !== "off" ? "true" : "false");
-      repeatBtn.setAttribute("aria-label",
+      toggleClassIfChanged(repeatBtn, "active", repeatMode !== "off");
+      setAttrIfChanged(repeatBtn, "aria-pressed", repeatMode !== "off" ? "true" : "false");
+      setAttrIfChanged(repeatBtn, "aria-label",
         repeatMode === "off" ? "Attiva ripetizione" :
         repeatMode === "all" ? "Ripeti questo brano" : "Disattiva ripetizione");
-      $("repeatIcon").classList.toggle("hidden", repeatMode === "one");
-      $("repeat1Icon").classList.toggle("hidden", repeatMode !== "one");
+      toggleClassIfChanged($("repeatIcon"), "hidden", repeatMode === "one");
+      toggleClassIfChanged($("repeat1Icon"), "hidden", repeatMode !== "one");
 
-      $("prevBtn").classList.toggle("awaiting", !!(S.awaiting && S.awaiting.dir === -1));
-      $("nextBtn").classList.toggle("awaiting", !!(S.awaiting && S.awaiting.dir === 1));
+      toggleClassIfChanged($("prevBtn"), "awaiting", !!(S.awaiting && S.awaiting.dir === -1));
+      toggleClassIfChanged($("nextBtn"), "awaiting", !!(S.awaiting && S.awaiting.dir === 1));
     }
     function renderVolume() {
       var state = S.playback;
       var volume = S.override.volume != null ? S.override.volume : (state ? state.volumePercent : null);
       var row = $("volumeRow");
       if (volume == null || (state && state.deviceId && !state.supportsVolume)) {
-        row.classList.add("hidden");
+        toggleClassIfChanged(row, "hidden", true);
         return;
       }
-      row.classList.remove("hidden");
+      toggleClassIfChanged(row, "hidden", false);
       var shown = S.volumeDrag != null ? S.volumeDrag : volume;
       var slider = $("volumeSlider");
-      slider.value = shown;
+      if (Number(slider.value) !== shown) slider.value = shown;
       paintRange(slider, shown / 100);
-      slider.setAttribute("aria-label", "Volume" + (state.deviceName ? " " + state.deviceName : ""));
-      $("volumePct").textContent = shown + "%";
-      $("volIconLow").classList.toggle("hidden", shown === 0);
-      $("volIconMute").classList.toggle("hidden", shown !== 0);
-      $("volumeDeviceName").textContent = state.deviceName || "";
+      setAttrIfChanged(slider, "aria-label", "Volume" + (state.deviceName ? " " + state.deviceName : ""));
+      setTextIfChanged($("volumePct"), shown + "%");
+      toggleClassIfChanged($("volIconLow"), "hidden", shown === 0);
+      toggleClassIfChanged($("volIconMute"), "hidden", shown !== 0);
+      setTextIfChanged($("volumeDeviceName"), state.deviceName || "");
     }
     function renderFooter() {
       var state = S.playback;
       var playing = effectivePlaying();
-      $("eqIcon").classList.toggle("hidden", !playing);
-      $("idleDot").classList.toggle("hidden", playing);
-      $("deviceName").textContent = state && state.deviceName
+      toggleClassIfChanged($("eqIcon"), "hidden", !playing);
+      toggleClassIfChanged($("idleDot"), "hidden", playing);
+      var deviceEl = $("deviceName");
+      setTextIfChanged(deviceEl, state && state.deviceName
         ? "In riproduzione su " + state.deviceName
-        : "Spotify Connect";
-      $("deviceName").title = state && state.deviceName ? state.deviceName : "";
+        : "Spotify Connect");
+      var deviceTitle = state && state.deviceName ? state.deviceName : "";
+      if (deviceEl.title !== deviceTitle) deviceEl.title = deviceTitle;
     }
     function renderUpcoming() {
       var wrap = $("upcoming");
       var list = $("upcomingList");
-      if (!S.queue.length) { list.textContent = ""; list.dataset.key = ""; wrap.classList.add("hidden"); return; }
-      wrap.classList.remove("hidden");
+      if (!S.queue.length) { list.textContent = ""; list.dataset.key = ""; toggleClassIfChanged(wrap, "hidden", true); return; }
+      toggleClassIfChanged(wrap, "hidden", false);
       /* Rebuild only when the queue really changed (it is refreshed every
          few seconds and used to be re-created, and flicker, each time). */
-      var queueKey = S.queue.slice(0, 3).map(function (q) { return q.uri || q.name; }).join("|");
+      var queueKey = "";
+      for (var qi = 0; qi < S.queue.length && qi < 3; qi++) queueKey += (qi ? "|" : "") + (S.queue[qi].uri || S.queue[qi].name);
       if (list.dataset.key === queueKey && list.children.length) return;
       list.dataset.key = queueKey;
       list.textContent = "";
+      var queueFragment = document.createDocumentFragment();
       S.queue.slice(0, 3).forEach(function (item, i) {
         var li = document.createElement("li");
         li.style.opacity = String(0.95 - i * 0.2);
@@ -271,8 +370,9 @@
         artists.className = "up-artists";
         artists.textContent = item.artists.join(", ");
         li.appendChild(num); li.appendChild(name); li.appendChild(artists);
-        list.appendChild(li);
+        queueFragment.appendChild(li);
       });
+      list.appendChild(queueFragment);
     }
     /* ---------------- devices page ----------------
        Reachable at any time (top bar "Dispositivi", or the device name
@@ -280,15 +380,15 @@
        device row starts or moves playback there; the visible outcome
        is one short line, with Spotify's exact HTTP answer kept in the
        tooltip for when it is needed. */
-    function deviceTypeLabel(type) {
-      var labels = {
+    var DEVICE_TYPE_LABELS = {
         Computer: "Computer", Smartphone: "Telefono", Tablet: "Tablet",
         Speaker: "Altoparlante", TV: "TV", AVR: "Ricevitore AV",
         STB: "Decoder", AudioDongle: "Dongle audio",
         GameConsole: "Console", CastAudio: "Cast audio",
         CastVideo: "Cast video", Automobile: "Auto", Unknown: "Tipo sconosciuto"
       };
-      return labels[type] || type || "Tipo sconosciuto";
+    function deviceTypeLabel(type) {
+      return DEVICE_TYPE_LABELS[type] || type || "Tipo sconosciuto";
     }
     function deviceIconSvg(type) {
       if (type === "TV" || type === "CastVideo") {
@@ -332,31 +432,45 @@
       return "Niente in riproduzione";
     }
     function renderDevices(force) {
+      var resultNow = Date.now();
+      var currentDeviceIds = {};
+      S.devices.forEach(function (d) { if (d.id) currentDeviceIds[d.id] = true; });
+      Object.keys(S.deviceResults).forEach(function (id) {
+        var res = S.deviceResults[id];
+        if (resultNow - (res.atMs || 0) > 120000 || (S.devices.length && !currentDeviceIds[id]))
+          delete S.deviceResults[id];
+      });
+      if (S.devices.length) seenDeviceIds.forEach(function (id) {
+        if (!currentDeviceIds[id]) seenDeviceIds.delete(id);
+      });
       var nowEl = $("devicesNowPlaying");
       if (nowEl) {
-        nowEl.textContent = devicesNowPlayingText();
-        nowEl.title = nowEl.textContent;
+        setTextIfChanged(nowEl, devicesNowPlayingText());
+        if (nowEl.title !== nowEl.textContent) nowEl.title = nowEl.textContent;
       }
-      var signature = JSON.stringify([
-        S.devices.map(function (d) {
-          return [d.id, d.name, d.type, d.isActive, d.isRestricted, d.supportsVolume];
-        }),
-        S.devicesError, S.devicesErrorDetail, S.deviceAttemptId,
-        effectivePlaying(), S.playback ? S.playback.trackUri : null,
-        Object.keys(S.deviceResults).sort().map(function (id) {
-          return [id, S.deviceResults[id].ok, S.deviceResults[id].text, S.deviceResults[id].detail];
-        })
-      ]);
+      /* Same fields as the old JSON signature, joined directly: no nested
+         arrays or JSON pass on every poll. Lengths keep fields unambiguous. */
+      var signature = "";
+      for (var di = 0; di < S.devices.length; di++) {
+        var d0 = S.devices[di];
+        signature += [d0.id, d0.name, d0.type, d0.isActive, d0.isRestricted, d0.supportsVolume]
+          .map(function (v) { var t = String(v == null ? "" : v); return t.length + ":" + t; }).join("") + ";";
+      }
+      signature += "|" + S.devicesError + "|" + S.devicesErrorDetail + "|" + S.deviceAttemptId +
+        "|" + effectivePlaying() + "|" + (S.playback ? S.playback.trackUri : null);
+      var resultIds = Object.keys(S.deviceResults).sort();
+      for (var ri = 0; ri < resultIds.length; ri++) {
+        var res0 = S.deviceResults[resultIds[ri]];
+        signature += "|" + resultIds[ri] + ":" + res0.ok + ":" + res0.text + ":" + res0.detail;
+      }
       if (!force && signature === S.devicesSignature) {
-        S.devices.forEach(function (device) {
-          if (!device.id) return;
-          var card = document.querySelector(
-            '#deviceList [data-device-start="' + device.id + '"] .device-meta');
-          if (card) {
-            card.textContent = deviceTypeLabel(device.type) +
-              (device.volumePercent != null ? " · " + device.volumePercent + "%" : "");
-          }
-        });
+        for (var mi = 0; mi < S.devices.length; mi++) {
+          var device = S.devices[mi];
+          if (!device.id) continue;
+          var meta = deviceMetaById[device.id];
+          if (meta) setTextIfChanged(meta, deviceTypeLabel(device.type) +
+            (device.volumePercent != null ? " · " + device.volumePercent + "%" : ""));
+        }
         return;
       }
       S.devicesSignature = signature;
@@ -366,8 +480,9 @@
       var focusStartId = activeEl && activeEl.dataset ? activeEl.dataset.deviceStart : null;
       var focusInList = !!(activeEl && activeEl.closest && activeEl.closest("#deviceList"));
 
-      renderIdleDeviceButtons();
-      renderDeviceList();
+      var sorted = sortedDevices();
+      renderIdleDeviceButtons(sorted);
+      renderDeviceList(sorted);
 
       if (focusStartId) {
         var selector = (focusInList ? "#deviceList" : "#deviceButtons") +
@@ -376,10 +491,10 @@
         if (next && !next.disabled) next.focus({ preventScroll: true });
       }
     }
-    function renderIdleDeviceButtons() {
+    function renderIdleDeviceButtons(sorted) {
       var wrap = $("deviceButtons");
       wrap.textContent = "";
-      var startable = sortedDevices().filter(function (d) { return !!d.id; });
+      var startable = (sorted || sortedDevices()).filter(function (d) { return !!d.id; });
       if (!startable.length) {
         var search = document.createElement("button");
         search.type = "button";
@@ -414,8 +529,10 @@
         wrap.appendChild(btn);
       });
     }
-    function renderDeviceList() {
+    var deviceMetaById = {};
+    function renderDeviceList(sorted) {
       var list = $("deviceList");
+      deviceMetaById = {};
       list.textContent = "";
       if (S.devicesError) {
         var error = document.createElement("div");
@@ -424,7 +541,7 @@
         if (S.devicesErrorDetail) error.title = S.devicesErrorDetail;
         list.appendChild(error);
       }
-      var devices = sortedDevices();
+      var devices = sorted || sortedDevices();
       if (!devices.length) {
         var empty = document.createElement("div");
         empty.className = "device-empty";
@@ -499,6 +616,7 @@
         var meta = document.createElement("span");
         meta.className = "device-meta";
         meta.textContent = metaParts.join(" · ");
+        if (device.id) deviceMetaById[device.id] = meta;
         main.appendChild(meta);
 
         var result = device.id ? S.deviceResults[device.id] : null;
@@ -530,10 +648,11 @@
         list.appendChild(card);
       });
     }
-    function refreshDevices() {
+    function refreshDevices(force) {
       var btn = $("devicesRefreshBtn");
       if (btn) { btn.classList.add("spinning"); btn.disabled = true; }
-      return Promise.all([fetchDevices(), pollNow(false)]).then(function () {
+      renderDevices(); /* cached list first, never a blank search screen */
+      return fetchDevices(!!force).then(function () {
         renderDevices();
       }).then(function () {
         if (btn) { btn.classList.remove("spinning"); btn.disabled = false; }
@@ -560,6 +679,34 @@
     var LYRIC_OMEGA = 8;       /* spring stiffness: critically damped, no overshoot */
     var LYRIC_STAGGER_MS = 42; /* extra delay per line below the active one */
 
+    var lyricMeasureRaf = 0, lyricMeasureAnimate = false;
+    /* Coalesce geometry reads after real viewport, panel or font changes.
+       This avoids the delayed second layout pass that could create a tiny
+       visible correction after a lyric transition had already settled. */
+    function scheduleLyricsMeasure(animate) {
+      if (!lyricLineEls.length) return;
+      lyricMeasureAnimate = lyricMeasureAnimate || !!animate;
+      if (lyricMeasureRaf) return;
+      lyricMeasureRaf = requestAnimationFrame(function () {
+        lyricMeasureRaf = 0;
+        var shouldAnimate = lyricMeasureAnimate;
+        lyricMeasureAnimate = false;
+        measureLyrics(!shouldAnimate);
+      });
+    }
+    var lyricPanel = $("lyricsPanel");
+    if (typeof ResizeObserver !== "undefined" && lyricPanel) {
+      var lyricResizeObserver = new ResizeObserver(function () { scheduleLyricsMeasure(true); });
+      lyricResizeObserver.observe(lyricPanel);
+    }
+    window.addEventListener("resize", function () { scheduleLyricsMeasure(true); }, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", function () { scheduleLyricsMeasure(true); }, { passive: true });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { scheduleLyricsMeasure(true); });
+    }
+
     function onLyricClick(event) {
       var wrap = event.target.closest(".lyric-line");
       if (!wrap) return;
@@ -574,12 +721,12 @@
       inner.textContent = "";
       cancelAnimationFrame(lyricsRaf);
       lyricsRaf = 0;
-      lyricLineEls = [];
-      lyricWordSpans = [];
-      lyricDots = [];
-      lyricOffsets = [];
-      lyricHeights = [];
-      lineSprings = [];
+      lyricLineEls.length = 0;
+      lyricWordSpans.length = 0;
+      lyricDots.length = 0;
+      lyricOffsets.length = 0;
+      lyricHeights.length = 0;
+      lineSprings.length = 0;
       S.lyricIndex = -2;
       S.duoLyricKey = "";
       var lines = S.lyrics.lines;
@@ -593,18 +740,22 @@
         var plain = document.createElement("div");
         plain.id = "lyricsPlain";
         plain.className = "lyrics-mask";
-        lines.forEach(function (line) {
+        var plainFragment = document.createDocumentFragment();
+        for (var li = 0; li < lines.length; li++) {
           var p = document.createElement("p");
-          p.textContent = line.text || "♪";
-          plain.appendChild(p);
-        });
+          p.textContent = lines[li].text || "♪";
+          plainFragment.appendChild(p);
+        }
+        plain.appendChild(plainFragment);
         inner.appendChild(plain);
       } else if (lines.length) {
         var mask = document.createElement("div");
         mask.className = "lyrics-mask";
         var stack = document.createElement("div");
         stack.id = "lyricsStack";
-        lines.forEach(function (line) {
+        var stackFragment = document.createDocumentFragment();
+        for (var li2 = 0; li2 < lines.length; li2++) {
+          var line = lines[li2];
           var wrap = document.createElement("div");
           wrap.className = "lyric-line";
           var p = document.createElement("p");
@@ -620,11 +771,12 @@
             dots = holder.children;
           }
           wrap.appendChild(p);
-          stack.appendChild(wrap);
+          stackFragment.appendChild(wrap);
           lyricLineEls.push(wrap);
           lyricWordSpans.push(spans);
           lyricDots.push(dots);
-        });
+        }
+        stack.appendChild(stackFragment);
         stack.addEventListener("click", onLyricClick);
         mask.appendChild(stack);
         inner.appendChild(mask);
@@ -640,19 +792,17 @@
         measureLyrics(true);
         updateLyricPosition(true);
       });
-      /* Line heights rewrap while the panel morphs; re-measure once the
-         morph lands so the spring target is exact again. */
-      setTimeout(function () { measureLyrics(false); updateLyricPosition(false); }, 1000);
+      /* Real dimension changes are observed above; no delayed reflow. */
     }
     function measureLyrics(place) {
       var stack = $("lyricsStack");
-      if (!stack || !lyricLineEls.length) { lyricOffsets = []; lyricHeights = []; return; }
-      lyricOffsets = [];
-      lyricHeights = [];
-      lyricLineEls.forEach(function (el) {
-        lyricOffsets.push(el.offsetTop);
-        lyricHeights.push(el.offsetHeight);
-      });
+      if (!stack || !lyricLineEls.length) { lyricOffsets.length = 0; lyricHeights.length = 0; return; }
+      lyricOffsets.length = 0;
+      lyricHeights.length = 0;
+      for (var i = 0; i < lyricLineEls.length; i++) {
+        lyricOffsets.push(lyricLineEls[i].offsetTop);
+        lyricHeights.push(lyricLineEls[i].offsetHeight);
+      }
       /* place: put every line at its resting spot instantly. Otherwise
          the lines glide to the corrected spot (after a resize, say). */
       setLyricTargets(Math.max(currentLyricIndex(displayProgressMs()), 0), !place);
@@ -667,14 +817,15 @@
         var spring = lineSprings[i];
         if (!spring) {
           /* first placement of a line is always instant */
-          spring = lineSprings[i] = { pos: target, vel: 0, target: target, startAt: 0, settled: true };
+          spring = lineSprings[i] = { pos: target, vel: 0, target: target, startAt: 0, settled: true, writtenText: "0 " + target + "px" };
           lyricLineEls[i].style.translate = "0 " + target + "px";
           continue;
         }
         if (snap || Math.abs(i - active) > 10) {
           /* far from the screen (or no animation wanted): nobody sees it */
           spring.pos = spring.target = target; spring.vel = 0; spring.settled = true;
-          lyricLineEls[i].style.translate = "0 " + target + "px";
+          var snapText = "0 " + target + "px";
+          if (spring.writtenText !== snapText) { spring.writtenText = snapText; lyricLineEls[i].style.translate = snapText; }
           continue;
         }
         if (spring.target !== target) {
@@ -705,29 +856,39 @@
         } else {
           moving = true;
         }
-        lyricLineEls[i].style.translate = "0 " + spring.pos.toFixed(2) + "px";
+        var tickText = "0 " + spring.pos.toFixed(2) + "px";
+        if (spring.writtenText !== tickText) {
+          spring.writtenText = tickText;
+          lyricLineEls[i].style.translate = tickText;
+        }
       }
       lyricsRaf = moving ? requestAnimationFrame(lyricsTick) : 0;
     }
+    var duoEls = null;
     function updateLyricPosition(force) {
       var progressMs = displayProgressMs();
       var index = currentLyricIndex(progressMs);
-      var ratio = lineProgressRatio(progressMs);
+      var ratio = lineProgressRatio(progressMs, index);
       stageUpdate(progressMs, index);
+      /* In Scena the duo karaoke and the lyric list are not on screen:
+         painting their spans every frame stole time from the stage.
+         Layout switches call with force=true and repaint at once. */
+      if (!force && settings.layout === "stage") return;
 
       /* Player layout: current line + a preview of the next. On every line
          change the previous line floats up and away (a ghost copy) while
          the new one rises in. */
       var duoLine = index >= 0 ? S.lyrics.lines[index] : null;
-      appEl.classList.toggle("duo-no-line", !(duoLine && duoLine.text));
+      toggleClassIfChanged(appEl, "duo-no-line", !(duoLine && duoLine.text));
+      if (!duoEls) duoEls = { inner: $("duoLyricInner"), holder: $("duoLyrics"), current: $("duoCurrent"), next: $("duoNext") };
       var duoKey = (S.lyrics.trackUri || "") + "|" + index + "|" + S.lyrics.lines.length;
       if (duoKey !== S.duoLyricKey) {
         S.duoLyricKey = duoKey;
-        var inner = $("duoLyricInner");
+        var inner = duoEls.inner;
         var line = index >= 0 ? S.lyrics.lines[index] : null;
         var next = S.lyrics.lines[index + 1];
-        var duoHolder = $("duoLyrics");
-        var previous = $("duoCurrent");
+        var duoHolder = duoEls.holder;
+        var previous = duoEls.current;
         if (!inner.classList.contains("hidden") && previous._spans && duoHolder.offsetParent !== null &&
             !reducedMotionQuery.matches &&
             !document.documentElement.classList.contains("vt-run")) {
@@ -739,12 +900,12 @@
         }
         if (line && line.text) {
           inner.classList.remove("hidden");
-          var current = $("duoCurrent");
+          var current = duoEls.current;
           current._spans = buildKaraokeSpans(current, line.text);
           current._textLength = line.text.length;
-          var nextEl = $("duoNext");
-          nextEl.textContent = next && next.text ? next.text : "";
-          nextEl.classList.toggle("hidden", !(next && next.text));
+          var nextEl = duoEls.next;
+          setTextIfChanged(nextEl, next && next.text ? next.text : "");
+          toggleClassIfChanged(nextEl, "hidden", !(next && next.text));
           inner.classList.remove("anim-lyric-in");
           if (!document.documentElement.classList.contains("vt-run")) {
             void inner.offsetWidth;
@@ -754,15 +915,15 @@
           inner.classList.add("hidden");
         }
       }
-      var duoCurrent = $("duoCurrent");
-      if (duoCurrent._spans && !$("duoLyricInner").classList.contains("hidden")) {
+      var duoCurrent = duoEls.current;
+      if (duoCurrent._spans && !duoEls.inner.classList.contains("hidden")) {
         paintKaraoke(duoCurrent._spans, duoCurrent._textLength, ratio, 0.55);
       }
 
       if (!lyricLineEls.length) return;
       if (index !== S.lyricIndex || force) {
         S.lyricIndex = index;
-        var isTv = document.documentElement.dataset.hatchTarget === "tv";
+        var isTv = document.documentElement.dataset.hatchTarget === "tv" || document.documentElement.dataset.device === "tv";
         var active = Math.max(index, 0);
         lyricLineEls.forEach(function (wrap, i) {
           var distance = i - index;

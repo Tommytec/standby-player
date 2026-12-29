@@ -4,7 +4,7 @@
        time with the estimated singing; the animations follow the playback
        position, so pause and seek work. No flashing effects. */
     var stage = { key: "", el: null, anims: [], startMs: 0, deck: [], last: "", fx: 0, parts: [], raf: 0, lastTs: 0 };
-    var OUT = "cubic-bezier(0.16, 1, 0.3, 1)", POP = OUT;
+    var OUT = "cubic-bezier(0.16, 1, 0.3, 1)", POP = OUT; /* exact v1.2.0 reference curve for every effect entrance */
     function rnd(a, b) { return a + Math.random() * (b - a); }
 
     /* unit: what moves (word or letter). from(i, n): starting frame. */
@@ -14,20 +14,17 @@
       abisso:   { unit: "word", dur: 1000, from: function () { return { opacity: 0, transform: "translateZ(-1400px)" }; } },
       ribalta:  { unit: "ch", dur: 750, stagger: 30, from: function () { return { opacity: 0, transform: "rotateX(-100deg) translateY(0.4em)" }; } },
       incrocio: { unit: "word", dur: 850, from: function (i) { return { opacity: 0, filter: "blur(10px)", transform: "translateX(" + (i % 2 ? 45 : -45) + "vw) skewX(" + (i % 2 ? -22 : 22) + "deg)" }; } },
-      esplosa:  { unit: "ch", dur: 1300, stagger: 10, from: function () { return { opacity: 0, transform: "translate(" + rnd(-2.5, 2.5) + "em," + rnd(-2, 2) + "em) rotate(" + rnd(-20, 20) + "deg) scale(" + rnd(0.5, 1.6) + ")" }; } },
+      esplosa:  { unit: "ch", dur: 1300, stagger: 10, ease: POP, from: function () { return { opacity: 0, transform: "translate(" + rnd(-2.5, 2.5) + "em," + rnd(-2, 2) + "em) rotate(" + rnd(-20, 20) + "deg) scale(" + rnd(0.5, 1.6) + ")" }; } },
       onda:     { unit: "ch", dur: 700, stagger: 35, wave: true, from: function () { return { opacity: 0, transform: "translateY(1em) scale(0.6)" }; } },
-      macchina: { unit: "ch", dur: 60, stagger: 45, ease: "steps(1)", from: function () { return { opacity: 0 }; } },
       contorno: { unit: "word", dur: 900, cls: "st-outline", from: function () { return { opacity: 0, transform: "scale(1.2, 0.9)" }; } },
       neon:     { unit: "ch", dur: 650, stagger: 40, cls: "st-neon", from: function () { return { opacity: 0, filter: "brightness(0.3) blur(6px)" }; } },
       vortice:  { unit: "word", dur: 1300, from: function (i) { return { opacity: 0, filter: "blur(10px)", transform: "translateY(" + (i % 2 ? 0.8 : -0.8) + "em) rotate(" + (i % 2 ? 10 : -10) + "deg) scale(0.6)" }; } },
-      manifesto:{ unit: "word", dur: 650, ease: POP, cls: "st-stack", from: function (i) { return { opacity: 0, transform: "translateX(" + (i % 2 ? 1 : -1) + "em) scale(1.8)" }; } },
+      manifesto:{ unit: "word", dur: 650, ease: POP, cls: "st-stack", from: function (i) { return { opacity: 0, transform: "translateX(" + (i % 2 ? 1 : -1) + "em) scale(1.8)" }; } }, /* reference geometry */
       elastico: { unit: "word", dur: 1300, from: function () { return { opacity: 0, transform: "scale(0.7,1.3)" }; } },
-      pioggia:  { unit: "ch", dur: 900, stagger: 8, from: function () { return { opacity: 0, filter: "blur(6px)", transform: "translateY(" + rnd(-5, -2) + "em) scaleY(2.2)" }; } },
+      pioggia:  { unit: "ch", dur: 900, stagger: 8, ease: POP, from: function () { return { opacity: 0, filter: "blur(6px)", transform: "translateY(" + rnd(-5, -2) + "em) scaleY(2.2)" }; } },
       domino:   { unit: "ch", dur: 850, ease: POP, stagger: 40, from: function () { return { opacity: 0, transformOrigin: "50% 100%", transform: "rotate(-90deg)" }; } },
       impatto:  { unit: "word", dur: 600, from: function () { return { opacity: 0, filter: "blur(14px)", transform: "scale(4)" }; } },
       elica:    { unit: "ch", dur: 1100, stagger: 30, from: function () { return { opacity: 0, transform: "rotateY(70deg) translateY(-0.6em)" }; } },
-      sipario:  { unit: "word", dur: 900, from: function () { return { opacity: 1, clipPath: "inset(-20% 100% -20% -5%)" }; }, to: { clipPath: "inset(-20% -5% -20% -5%)" } },
-      emersione:{ unit: "word", dur: 900, from: function () { return { opacity: 1, clipPath: "inset(-20% -10% 120% -10%)", transform: "translateY(1.1em)" }; }, to: { clipPath: "inset(-20% -10% -20% -10%)" } },
       diagonale:{ unit: "ch", dur: 800, stagger: 24, from: function () { return { opacity: 0, transform: "translate(-1.5em, 1.5em) rotate(-25deg)" }; } },
       fisarmonica: { unit: "word", dur: 900, ease: POP, from: function () { return { opacity: 0, transform: "scaleX(0) skewX(35deg)" }; } },
       pendolo:  { unit: "word", dur: 1500, from: function () { return { opacity: 0, transformOrigin: "50% -80%", transform: "rotate(18deg)" }; }, to: { transformOrigin: "50% -80%" } },
@@ -35,7 +32,7 @@
       tramonto: { unit: "ch", dur: 900, stagger: 30, cls: "st-sfumato", from: function () { return { opacity: 0, transform: "translateY(0.7em) rotateX(60deg)" }; } },
       targhe:   { unit: "word", dur: 700, ease: POP, cls: "st-targhe", from: function (i) { return { opacity: 0, transform: "translateY(0.8em) rotate(" + (i % 2 ? 14 : -14) + "deg) scale(0.6)" }; } },
       poesia:   { unit: "ch", dur: 1300, stagger: 45, cls: "st-corsivo", from: function () { return { opacity: 0, filter: "blur(10px)", transform: "translate(0.3em, 0.15em)" }; } },
-      galleggia:{ unit: "ch", dur: 1100, stagger: 25, wave: true, cls: "st-sfumato", from: function () { return { opacity: 0, transform: "translate(" + rnd(-1, 1) + "em," + rnd(0.5, 2) + "em)" }; } },
+      galleggia:{ unit: "ch", dur: 1100, stagger: 25, wave: true, cls: "st-sfumato", ease: POP, from: function () { return { opacity: 0, transform: "translate(" + rnd(-1, 1) + "em," + rnd(0.5, 2) + "em)" }; } },
       zigzag:   { unit: "word", dur: 1000, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "translate(" + (i % 2 ? 1.6 : -1.6) + "em," + (i % 2 ? -0.7 : 0.7) + "em)" }; } },
       marcia:   { unit: "word", dur: 1100, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateX(1.6em)" }; } },
       cerniera: { unit: "ch", dur: 850, stagger: 18, from: function (i) { return { opacity: 0, transform: "translateY(" + (i % 2 ? 1.3 : -1.3) + "em)" }; } },
@@ -48,18 +45,13 @@
         loop: function (k) { return [[{ color: "#fff", translate: "0 0" }, { color: "var(--accent)", translate: "0 -0.1em", offset: 0.1 }, { color: "#fff", translate: "0 0", offset: 0.26 }, { color: "#fff", translate: "0 0" }], { duration: 2000, delay: k * 60 }]; } },
       battito:  { unit: "word", dur: 700, ease: POP, from: function () { return { opacity: 0, transform: "scale(0.4)" }; },
         loop: function () { return [[{ scale: "1" }, { scale: "1.13", offset: 0.1 }, { scale: "1", offset: 0.2 }, { scale: "1.08", offset: 0.3 }, { scale: "1", offset: 0.45 }, { scale: "1" }], { duration: 1100 }]; } },
-      interferenza: { unit: "word", dur: 900, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "translateX(" + (i % 2 ? 0.5 : -0.5) + "em) skewX(24deg)" }; },
-        loop: function () {
-          var off = "0 0 0 rgba(255,45,117,0), 0 0 0 rgba(45,226,255,0)", on = "-0.06em 0 0 rgba(255,45,117,0.95), 0.06em 0 0 rgba(45,226,255,0.95)";
-          return [[{ textShadow: off, translate: "0 0" }, { textShadow: on, translate: "0.035em 0", offset: 0.3 }, { textShadow: on, translate: "-0.035em 0", offset: 0.55 }, { textShadow: off, translate: "0 0", offset: 0.85 }, { textShadow: off, translate: "0 0" }],
-            { duration: rnd(2200, 3600), delay: rnd(0, 800), easing: "ease-in-out" }]; } },
-      alternanza: { unit: "word", dur: 500, from: function () { return { opacity: 0, transform: "scale(1.3)" }; },
-        loop: function (k, i) { return [[{ color: "#fff" }, { color: "var(--accent)" }, { color: "#fff" }], { duration: 1800, delay: (i % 2) * 900 }]; } },
+      alternanza: { unit: "word", dur: 900, ease: "cubic-bezier(0.32, 0.72, 0, 1)", from: function () { return { opacity: 0, filter: "blur(10px)", transform: "scale(1.22)" }; },
+        loop: function (k, i) { return [[{ color: "#fff" }, { color: "var(--accent)" }, { color: "#fff" }], { duration: 2200, delay: (i % 2) * 1100, easing: "ease-in-out" }]; } },
       copertina: { unit: "word", dur: 1100, cls: "st-copertina", from: function () { return { opacity: 0, filter: "blur(14px)", transform: "scale(1.25)" }; } },
       respiroluce: { unit: "word", dur: 700, cls: "st-neon", from: function () { return { opacity: 0, filter: "blur(16px)" }; },
         loop: function (k, i) { return [[{ opacity: 1 }, { opacity: 0.65 }, { opacity: 1 }], { duration: 1400, delay: i * 260, easing: "ease-in-out" }]; } },
       ventaglio:{ unit: "ch", dur: 900, stagger: 22, from: function () { return { opacity: 0, transformOrigin: "0% 50%", transform: "translateZ(-200px) rotateY(100deg)" }; }, to: { transformOrigin: "0% 50%" } },
-      iperspazio: { unit: "ch", dur: 900, stagger: 14, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateZ(700px) translate(" + rnd(-2, 2) + "em," + rnd(-1, 1) + "em)" }; } },
+      iperspazio: { unit: "ch", dur: 900, stagger: 14, ease: POP, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateZ(700px) translate(" + rnd(-2, 2) + "em," + rnd(-1, 1) + "em)" }; } },
       rilievo:  { unit: "word", dur: 900, cls: "st-rilievo", from: function () { return { opacity: 0, transform: "translateZ(-500px) rotateX(40deg)" }; } },
       zoomlento: { unit: "word", dur: 1600, from: function () { return { opacity: 0, transform: "scale(0.45)" }; } },
       zoomdentro: { unit: "word", dur: 1400, from: function () { return { opacity: 0, filter: "blur(10px)", transform: "scale(2.2)" }; } },
@@ -69,8 +61,7 @@
       fantasmi: { unit: "word", dur: 900, from: function () { return { opacity: 0, filter: "blur(16px)" }; },
         loop: function (k, i, n) { return [[{ opacity: 1, filter: "blur(0px)", translate: "0 0" }, { opacity: 0.5, filter: "blur(4px)", translate: "0 -0.2em", offset: 0.18 }, { opacity: 1, filter: "blur(0px)", translate: "0 0", offset: 0.38 }, { opacity: 1, filter: "blur(0px)", translate: "0 0" }], { duration: Math.max(2600, n * 500), delay: i * 500, easing: "ease-in-out" }]; } },
       decollo:  { unit: "word", dur: 1200, from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateY(2.2em) scale(0.8)" }; } },
-      fontana:  { unit: "ch", dur: 1100, stagger: 22, from: function () { return { opacity: 0, transform: "translateY(2em) rotate(" + rnd(-14, 14) + "deg)" }; } },
-      apertura: { unit: "word", dur: 1100, from: function () { return { opacity: 1, clipPath: "inset(-20% 50% -20% 50%)" }; }, to: { clipPath: "inset(-20% -10% -20% -10%)" } },
+      fontana:  { unit: "ch", dur: 1100, stagger: 22, ease: POP, from: function () { return { opacity: 0, transform: "translateY(2em) rotate(" + rnd(-14, 14) + "deg)" }; } },
       nastro:   { unit: "ch", dur: 1000, stagger: 26, from: function (k) { return { opacity: 0, transform: "translate(1.2em," + (Math.sin(k * 0.9) * 0.9).toFixed(2) + "em)" }; } },
       marea:    { unit: "ch", dur: 1500, stagger: 30, from: function (k) { return { opacity: 0, filter: "blur(6px)", transform: "translateY(" + (Math.sin(k * 0.6) * 1.2).toFixed(2) + "em)" }; } },
       prisma:   { unit: "word", dur: 1500, from: function () { return { opacity: 0, filter: "blur(14px) hue-rotate(180deg) saturate(3)", transform: "scale(1.3)" }; }, to: { filter: "blur(0px) hue-rotate(0deg) saturate(1)" } },
@@ -99,10 +90,6 @@
       bagliore: { unit: "word", dur: 1100, cascade: 150, cls: "st-bagliore", from: function () { return { opacity: 0, filter: "brightness(3.5) blur(18px)", transform: "scale(1.2)" }; },
         loop: function (k, i) { return [[{ filter: "brightness(1)" }, { filter: "brightness(1.5)" }, { filter: "brightness(1)" }], { duration: 2400, delay: i * 220, easing: "ease-in-out" }]; } },
       /* masks: the text is uncovered by a moving shape */
-      iride:    { unit: "word", dur: 1100, cascade: 170, from: function () { return { opacity: 1, clipPath: "circle(0% at 50% 55%)", transform: "scale(1.12)" }; }, to: { clipPath: "circle(150% at 50% 55%)" } },
-      lama:     { unit: "word", dur: 950, cascade: 160, from: function () { return { opacity: 1, clipPath: "polygon(-40% -40%, -40% -40%, -70% 140%, -70% 140%)", transform: "translateX(-0.35em)" }; }, to: { clipPath: "polygon(-40% -40%, 170% -40%, 140% 140%, -70% 140%)" } },
-      saracinesca: { unit: "ch", dur: 750, stagger: 38, from: function () { return { opacity: 1, clipPath: "inset(-40% -40% 140% -40%)", transform: "translateY(-0.45em)" }; }, to: { clipPath: "inset(-40% -40% -40% -40%)" } },
-      rombo:    { unit: "word", dur: 1200, cascade: 180, from: function () { return { opacity: 1, clipPath: "polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)", transform: "scale(0.9)" }; }, to: { clipPath: "polygon(50% -200%, 200% 50%, 50% 300%, -100% 50%)" } },
       /* soft and slow to settle */
       aurora:   { unit: "word", dur: 1300, cascade: 140, ease: "cubic-bezier(0.32, 0.72, 0, 1)", from: function () { return { opacity: 0, filter: "blur(18px)", transform: "translateY(0.55em) scale(1.14)" }; } },
       sollevo:  { unit: "ch", dur: 1100, stagger: 26, ease: "cubic-bezier(0.32, 0.72, 0, 1)", from: function () { return { opacity: 0, filter: "blur(9px)", transform: "translateY(0.55em)" }; } },
@@ -117,20 +104,17 @@
       fiamma:   { unit: "ch", dur: 900, stagger: 18, cls: "st-fuoco", from: function () { return { opacity: 0, filter: "blur(6px) brightness(1.8)", transform: "translateY(0.55em) scaleY(1.6)" }; },
         loop: function (k) { return [[{ translate: "0 0" }, { translate: "0.02em -0.05em" }, { translate: "-0.02em -0.02em" }, { translate: "0 0" }], { duration: 900, delay: k * 55, easing: "ease-in-out" }]; } },
       specchio: { unit: "word", dur: 1200, cls: "st-specchio", from: function () { return { opacity: 0, transformOrigin: "50% 100%", transform: "rotateX(-72deg) translateY(0.4em)" }; } },
-      costellazione:{ unit: "ch", dur: 1200, stagger: 30, cls: "st-costellazione", from: function () { return { opacity: 0, transform: "translate(" + rnd(-1.6,1.6) + "em," + rnd(-1.2,1.2) + "em) scale(0.2)" }; } },
-      glitch:   { unit: "ch", dur: 650, stagger: 14, cls: "st-glitch", from: function () { return { opacity: 0, transform: "translateX(" + rnd(-0.5,0.5) + "em) skewX(" + rnd(-28,28) + "deg)" }; } },
-      pioggialettere:{ unit: "ch", dur: 1100, stagger: 16, from: function () { return { opacity: 0, filter: "blur(4px)", transform: "translateY(-2.6em) scaleY(1.7)" }; } },
+      costellazione:{ unit: "ch", dur: 1200, stagger: 30, cls: "st-costellazione", ease: POP, from: function () { return { opacity: 0, transform: "translate(" + rnd(-1.6,1.6) + "em," + rnd(-1.2,1.2) + "em) scale(0.2)" }; } },
+      pioggialettere:{ unit: "ch", dur: 1100, stagger: 16, ease: POP, from: function () { return { opacity: 0, filter: "blur(4px)", transform: "translateY(-2.6em) scaleY(1.7)" }; } },
       ondaurto: { unit: "word", dur: 800, ease: POP, from: function (i, n) { var d = (i - (n - 1) / 2); return { opacity: 0, transform: "translateX(" + (d * 0.55) + "em) scale(0.5)" }; } },
       turbine:  { unit: "word", dur: 1300, from: function (i) { return { opacity: 0, filter: "blur(8px)", transform: "translateY(" + (i % 2 ? 0.9 : -0.9) + "em) scale(0.3)" }; } },
       vetro:    { unit: "word", dur: 1100, cascade: 130, from: function () { return { opacity: 0, filter: "blur(10px) brightness(1.7)", transform: "scale(1.35) rotate(-3deg)" }; } },
       eclissi:  { unit: "word", dur: 1500, cls: "st-outline", from: function () { return { opacity: 0, filter: "brightness(0.4)", transform: "scale(1.5)" }; } },
       /* masks and layers: things pass over and under the text, smoothly */
-      maschera: { unit: "word", dur: 1300, cascade: 120, cls: "st-maschera", from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateY(0.35em)" }; } },
-      strati:   { unit: "word", dur: 1200, cascade: 140, cls: "st-strati", from: function () { return { opacity: 0, transform: "translateY(-0.55em)" }; } },
+      maschera: { unit: "word", dur: 1300, cascade: 120, cls: "st-maschera", ease: "cubic-bezier(0.32, 0.72, 0, 1)", from: function () { return { opacity: 0, filter: "blur(8px)", transform: "translateY(0.35em) scale(1.06)" }; } },
+      strati:   { unit: "word", dur: 1200, cascade: 140, cls: "st-strati", ease: "cubic-bezier(0.32, 0.72, 0, 1)", from: function () { return { opacity: 0, filter: "blur(6px)", transform: "translateY(-0.55em) scale(1.04)" }; } },
       velo:     { unit: "ch", dur: 1500, stagger: 24, cls: "st-velo", from: function () { return { opacity: 0, filter: "blur(10px)", transform: "translateY(0.5em) scaleY(1.35)" }; } },
-      persiane: { unit: "word", dur: 1100, cascade: 150, from: function () { return { opacity: 1, clipPath: "inset(-15% -5% 100% -5%)", transform: "translateY(-0.25em)" }; }, to: { clipPath: "inset(-15% -5% -15% -5%)" } },
       sottopassaggio:{ unit: "word", dur: 1400, cascade: 160, from: function (i) { return { opacity: 0, filter: "blur(6px)", transform: "translateX(" + (i % 2 ? 1.4 : -1.4) + "em) translateZ(-420px) rotateY(" + (i % 2 ? -38 : 38) + "deg)" }; } },
-      sipariodoppio:{ unit: "word", dur: 1300, cascade: 130, from: function (i) { return { opacity: 1, clipPath: i % 2 ? "inset(-15% 100% -15% -5%)" : "inset(-15% -5% -15% 100%)" }; }, to: { clipPath: "inset(-15% -5% -15% -5%)" } },
       intarsio: { unit: "ch", dur: 1200, stagger: 20, cls: "st-copertina", from: function () { return { opacity: 0, transform: "translateY(0.8em) rotateX(55deg)" }; } },
       galassia: { unit: "word", dur: 1500, cls: "st-costellazione", from: function (i, n) { var a = i / Math.max(n,1) * 6.283; return { opacity: 0, filter: "blur(8px)", transform: "translate(" + (Math.cos(a)*1.8).toFixed(2) + "em," + (Math.sin(a)*1.1).toFixed(2) + "em) scale(0.4)" }; } }
     };
@@ -277,7 +261,7 @@
       ["😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️", "scoppia", "felice felicita gioia ridere risata sorriso sorridere allegria contento contenta happy happiness joy laugh laughing smile smiling glad cheerful", "sboccio", "bagliori"],
       ["😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐", "galleggia", "stanco stanca sonno dormire malato malata febbre ubriaco ubriaca festa compleanno occhiali tired sleep sleeping sick fever drunk party birthday", "velluto", "bokeh"],
       ["😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️", "cade", "triste tristezza paura spaventato spaventata ansia rabbia arrabbiato arrabbiata odio odiare morte morto morta sad sadness fear scared anxiety anger angry hate death dead", "nebbia", "pioggialuce"],
-      ["👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦", "sale", "mano mani dito dita braccio braccia gamba gambe piede piedi orecchio naso cervello cuore polmoni dente denti osso ossa occhi occhio lingua labbra bocca hand hands finger fingers arm arms leg legs foot feet ear nose brain lungs tooth teeth bone bones eye tongue lips mouth", "strati", "campo"],
+      ["👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦", "sale", "mano mani dito dita braccio braccia gamba gambe piede piedi orecchio naso cervello cuore polmoni dente denti osso ossa occhi occhio lingua labbra bocca hand hands finger fingers arm arms leg legs foot feet ear nose brain lungs tooth teeth bone bones eye tongue lips mouth", "sollevo", "campo"],
       ["👶 🧒 👦 👧 🧑 👱 👨 🧔 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️", "galleggia", "bambino bambina ragazzo ragazza uomo donna uomini donne vecchio vecchia nonno nonna mamma papa madre padre figlio figlia fratello sorella amico amica amici baby child boy girl man woman men women old grandfather grandmother mother father son daughter brother sister friend friends", "poesia", "bokeh"],
       ["👮 🕵️ 💂 🥷 👷 🫅 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 🧌", "scoppia", "poliziotto detective guardia ninja operaio re regina sposo sposa incinta angelo babbo natale supereroe mago fata vampiro sirena elfo genio zombie police detective guard worker king queen groom bride pregnant angel santa hero wizard fairy vampire mermaid elf genie", "manifesto", "scintille"],
       ["🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤", "sale", "amore cuore bacio lettera passione desiderio sogno sogni pensiero pensieri dormire love heart kiss letter passion desire dream dreams thought thoughts sleep", "battito", "cuori"],
@@ -293,11 +277,11 @@
       ["🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺", "sale", "latte caffe te sake champagne vino cocktail birra brindisi whisky acqua succo ghiaccio piatto forchetta cucchiaio coltello milk coffee tea wine beer toast whiskey water juice ice plate fork spoon knife", "galleggia", "bolle"],
       ["🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪", "galleggia", "terra mondo mappa bussola montagna vulcano campeggio spiaggia deserto isola parco stadio museo cantiere mattone roccia legno capanna casa case edificio posta ospedale banca hotel negozio scuola fabbrica castello matrimonio torre liberta chiesa moschea tempio sinagoga fontana tenda citta alba tramonto ponte terme giostra ruota circo earth world map compass mountain volcano camping beach desert island park stadium museum rock wood house houses building hospital bank shop school factory castle wedding tower freedom church mosque temple fountain tent city sunrise sunset bridge circus", "lente", "bokeh"],
       ["🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳", "vola", "treno metropolitana autobus ambulanza pompieri polizia taxi macchina auto camion trattore moto scooter bicicletta skate pattini strada autostrada benzina ruota sirena semaforo stop ancora barca vela canoa nave aereo aeroporto paracadute elicottero funivia satellite razzo ufo valigia train subway bus ambulance police taxi car truck tractor motorcycle bike skateboard road highway fuel wheel siren traffic anchor boat sail canoe ship plane airport parachute helicopter cablecar satellite rocket suitcase", "incrocio", "meteore"],
-      ["⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 🖲️ 🕹️ 🗜️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 💰 🪙 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️", "galleggia", "orologio telefono cellulare computer tastiera schermo stampante mouse joystick disco videocamera film televisione televisore macchina fotografica foto lente candela lampada torcia libro libri giornale soldi moneta banconota carta credito email pacco posta lettera penna matita valigetta cartella calendario grafico forbici watch phone smartphone keyboard screen printer camera movie television photo candle lamp torch book books newspaper money coin banknote credit card package mail letter pen pencil folder calendar chart scissors", "macchina", "griglia"],
+      ["⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 🖲️ 🕹️ 🗜️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 💰 🪙 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️", "galleggia", "orologio telefono cellulare computer tastiera schermo stampante mouse joystick disco videocamera film televisione televisore macchina fotografica foto lente candela lampada torcia libro libri giornale soldi moneta banconota carta credito email pacco posta lettera penna matita valigetta cartella calendario grafico forbici watch phone smartphone keyboard screen printer camera movie television photo candle lamp torch book books newspaper money coin banknote credit card package mail letter pen pencil folder calendar chart scissors", "lente", "griglia"],
       ["🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒", "cade", "lucchetto chiave martello ascia piccone spada bomba arco scudo sega chiave inglese vite ingranaggio bilancia catena gancio cassetta attrezzi magnete scala provetta dna microscopio telescopio antenna siringa sangue pillola cerotto stetoscopio porta ascensore specchio finestra letto divano sedia bagno doccia vasca rasoio sapone scopa cestino carta igienica secchio spugna estintore carrello lock key hammer axe pickaxe sword bomb bow shield saw wrench screw gear scale chain hook toolbox magnet ladder dna microscope telescope antenna syringe blood pill bandage door elevator mirror window bed sofa chair bathroom shower bathtub razor soap broom basket toilet paper bucket sponge cart", "domino", "campo"],
       ["🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪", "galleggia", "sigaretta bara tomba urna occhio malocchio statua cartello documento cigarette coffin grave urn statue sign document", "nebbia", "polvere"],
       ["🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️", "scoppia", "bancomat spazzatura acqua disabile uomo donna bagno controllo passaporto dogana bagagli attenzione bambini divieto bicicletta fumo rifiuti telefono adulti radiazioni su giu destra sinistra avanti indietro play pausa stop luminosita segnale vibrazione simbolo infinito domanda esclamazione riciclo ancora giglio tridente cerchio controllo croce atm trash water man woman bathroom passport customs luggage warning children forbidden bike smoking phone adults radiation up down right left forward back brightness signal vibration infinity question exclamation recycle anchor", "manifesto", "griglia"],
-      ["🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲", "galleggia", "rosso arancione giallo verde blu viola marrone nero bianco quadrato cerchio diamante red orange yellow green blue purple brown black white square circle diamond", "maschera", "nebulosa"],
+      ["🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲", "galleggia", "rosso arancione giallo verde blu viola marrone nero bianco quadrato cerchio diamante red orange yellow green blue purple brown black white square circle diamond", "aurora", "nebulosa"],
       ["🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇮🇹 🇪🇸 🇫🇷 🇩🇪 🇵🇹 🇭🇷 🇬🇧 🇺🇸 🇧🇷 🇦🇷 🇲🇽 🇯🇵 🇰🇷 🇮🇳 🇨🇳", "vola", "bandiera bandiere italia spagna francia germania portogallo croazia inghilterra america brasile argentina messico giappone corea india cina flag flags italy spain france germany portugal croatia england brazil japan korea china", "ventata", "scie"]
     ];
     var STAGE_THEMES_MORE = [
@@ -308,13 +292,13 @@
       ["⛓️ 🔓 🕊️", "vola", "catene catena prigione gabbia libero libera liberta liberami spezzare chains chain prison cage free freedom break", "ventata", "scie"],
       ["🌡️ 🧊 🔥", "scoppia", "caldo calda freddo fredda gelido bollente temperatura brividi brivido hot cold freezing boiling temperature shiver shivers", "fiamma", "fiamme"],
       ["👑 💎 🏰", "scoppia", "regno trono corona scettro palazzo reale principessa principe kingdom throne crown palace royal princess prince", "manifesto", "bagliori"],
-      ["🎭 🎪 🎬", "scoppia", "teatro palco scena attore attrice film cinema regista copione maschere theatre stage actor actress movie director script", "sipariodoppio", "laser"],
+      ["🎭 🎪 🎬", "scoppia", "teatro palco scena attore attrice film cinema regista copione maschere theatre stage actor actress movie director script", "scoppia", "laser"],
       ["📚 ✍️ 🖋️", "galleggia", "poesia poeta versi verso rima strofa ritornello canzone testo parole pagina inchiostro poetry poet verse verses rhyme chorus lyrics page ink", "poesia", "campo"],
       ["⚽ 🏀 🎾", "scoppia", "calcio pallone gol basket canestro tennis racchetta sport partita squadra campione football ball goal basketball tennis racket sport match team champion", "ondaurto", "coriandoli"],
       ["🏊 🚴 🏃", "vola", "nuoto nuotare piscina bicicletta ciclismo corsa correre maratona atleta swimming pool bicycle cycling running marathon athlete", "corsa", "scie"],
       ["🍳 🥘 🍽️", "scoppia", "cucinare cucina ricetta chef piatto piatti cena pranzo colazione cooking kitchen recipe dish dishes dinner lunch breakfast", "targhe", "bolle"],
       ["🧳 ✈️ 🌍", "vola", "viaggio viaggiare valigia passaporto aeroporto partenza arrivo vacanza vacanze turista travel travelling suitcase passport airport holiday holidays tourist", "decollo", "meteore"],
-      ["💼 📊 🏢", "galleggia", "lavoro lavorare ufficio riunione progetto carriera successo fallimento work working office meeting project career success failure", "macchina", "griglia"],
+      ["💼 📊 🏢", "galleggia", "lavoro lavorare ufficio riunione progetto carriera successo fallimento work working office meeting project career success failure", "lente", "griglia"],
       ["🎓 📖 🏫", "galleggia", "scuola universita esame laurea studiare studio lezione maestro professoressa school university exam degree study lesson teacher", "lente", "bokeh"],
       ["🏥 💊 🩺", "galleggia", "ospedale dottore medico medicina cura guarire malattia dolore hospital doctor medicine cure heal illness pain", "velo", "bokeh"],
       ["⛪ 🙏 🕊️", "sale", "chiesa pregare preghiera dio fede anima spirito paradiso inferno church pray prayer god faith soul spirit heaven hell", "aurora", "raggi"],
@@ -338,7 +322,7 @@
       ["🎵 🎤 🎸", "scoppia", "music song songs sing singing voice voices melody rhythm beat beats dance dancing party tonight", "manifesto", "equalizzatore"],
       ["🌸 🌹 🌻", "cade", "flower flowers rose roses garden spring summer autumn winter leaves leaf snow snowing cold freezing", "poesia", "foglie"],
       ["💭 🌈 ✨", "sale", "dream dreams dreaming nightmare wish wishes hoping hope believe believing faith miracle magic magical", "galassia", "nebulosa"],
-      ["👀 💋 🫦", "sale", "eyes eye look looking stare lips mouth smile smiling face faces body skin touch touching", "maschera", "bagliori"],
+      ["👀 💋 🫦", "sale", "eyes eye look looking stare lips mouth smile smiling face faces body skin touch touching", "aurora", "bagliori"],
       ["🏠 🪟 🌳", "galleggia", "home house room rooms door doors window windows wall walls bed kitchen garden", "lente", "bokeh"],
       ["💰 👑 💎", "scoppia", "money gold golden diamond diamonds crown king queen rich fame famous glory winner winning", "bagliore", "scintille"]
     ];
@@ -349,7 +333,7 @@
     });
     var STAGE_THEMES_WIDE = [
       ["🌠 🌌 ✨", "galleggia", "shooting starlight moonbeam twilight dusk dawn horizon skyline universe infinite eternity", "costellazione", "costellazioni"],
-      ["🫂 ❤️ 🤲", "sale", "embrace embracing holding hold held close closer nearest beside alongside around arms", "strati", "cuori"],
+      ["🫂 ❤️ 🤲", "sale", "embrace embracing holding hold held close closer nearest beside alongside around arms", "sollevo", "cuori"],
       ["🚶 🌫️ 🌃", "galleggia", "walking walk walked wandering wander lost losing direction nowhere somewhere anywhere everywhere", "nebbia", "polvere"],
       ["🏃 💨 ⚡", "vola", "running run chase chasing escape escaping hurry rushing faster speed thunder lightning", "corsa", "meteore"],
       ["🪟 🌧️ ☕", "galleggia", "window windowsill rainy indoors inside outside doorway threshold hallway staircase", "velo", "pioggialuce"],
@@ -364,7 +348,7 @@
       ["📸 🎞️ 🕰️", "galleggia", "photograph photographs picture pictures snapshot snapshots memory memories remembering yesterday yesterdays", "polaroid", "bokeh"],
       ["🏡 🌳 🪟", "galleggia", "hometown homecoming doorstep backyard garden gardens kitchen kitchens bedroom bedrooms rooftop rooftops", "lente", "bokeh"],
       ["🌊 🐚 🏖️", "onda", "seashell seashells shoreline tide tides current currents deep deeper deepest shallow surface surfaces", "marea", "mareggiata"],
-      ["🎭 🎬 🎪", "scoppia", "theatre theater actor actors actress actresses movie movies cinema circus carnival festival festivals", "sipariodoppio", "laser"],
+      ["🎭 🎬 🎪", "scoppia", "theatre theater actor actors actress actresses movie movies cinema circus carnival festival festivals", "scoppia", "laser"],
       ["💎 👑 ✨", "scoppia", "diamond diamonds jewel jewels treasure treasures golden crown crowns royal royalty kingdom kingdoms", "bagliore", "scintille"],
       ["🧭 🗺️ 🛤️", "vola", "journey journeys travelling traveling traveler travelers adventure adventures destination destinations compass", "incrocio", "scie"],
       ["🪞 💭 🌫️", "galleggia", "mirror mirrors reflection reflections shadow shadows ghost ghosts haunted haunting phantom phantoms", "specchio", "nebulosa"]
@@ -621,33 +605,63 @@
       }
     }
 
-    /* Line-to-line transitions, in pairs so the two move the same way.
-       Only translate / scale / rotate, which add to the camera drift. */
-    var STAGE_TURNS = [
-      /* up and away, blurring: the main family */
-      { w: 3, out: { translate: "0 -38% 0", scale: "0.72" }, in: { translate: "0 42% 0", scale: "1.16" } },
-      { w: 3, out: { translate: "0 -52% 0", scale: "0.56" }, in: { translate: "0 24% 0", scale: "1.28" } },
-      { w: 3, out: { translate: "0 -30% 0", scale: "0.8" }, in: { translate: "0 48% 0", scale: "0.84" } },
-      { w: 2, out: { translate: "0 -18% 0", scale: "0.66" }, in: { translate: "0 14% 0", scale: "1.14" } },
-      /* and now and then something else, without turning panels */
-      { w: 1, out: { translate: "0 -12% 0", scale: "0.82" }, in: { translate: "0 14% 0", scale: "1.06" } },
-      { w: 1, out: { translate: "0 0 0", scale: "1.35" }, in: { translate: "0 0 0", scale: "0.6" } },
-      /* dive through the old line, the new one surfaces from far away */
-      { w: 2, out: { translate: "0 0 0", scale: "2.6" }, in: { translate: "0 0 0", scale: "0.3" } },
-      /* side glides and diagonals */
-      { w: 2, out: { translate: "-26% -6% 0", scale: "0.84" }, in: { translate: "26% 8% 0", scale: "0.94" } },
-      { w: 2, out: { translate: "26% -6% 0", scale: "0.84" }, in: { translate: "-26% 8% 0", scale: "0.94" } },
-      { w: 1, out: { translate: "-16% -30% 0", scale: "0.72", rotate: "0 0 1 -5deg" }, in: { translate: "14% 30% 0", scale: "1.1", rotate: "0 0 1 4deg" } },
-      /* rise and settle */
-      { w: 1, out: { translate: "0 -22% 0", scale: "0.9" }, in: { translate: "0 30% 0", scale: "0.9" } }
+    /* Line-to-line transitions. The eight reference turns (v1.2.0 /
+       fix-da-riferimento, exact geometry) are the majority: in every
+       bag of ten turns eight are reference and two are the newer
+       gestures, so the new families stay a 20% minority and never run
+       back to back. New gestures are tamed to reference magnitudes:
+       travel at most 34vw/30vh in and 46vw/42vh out (was 72/108vw),
+       scale inside the reference range, rotate at most 2.5deg, depth
+       at most 180px (420-460px under the 900px holder perspective
+       magnified a phrase 1.9-2.9x, which is how big lines left the
+       screen), blur exactly the reference 8px in / 8px out. */
+    var STAGE_TURNS_OLD = [
+      { name: "vecchia-risalita", family: "verticale", dir: "su", w: 3, out: { translate: "0 -38% 0", scale: "0.72" }, in: { translate: "0 42% 0", scale: "1.16" } },
+      { name: "vecchia-risalita-lunga", family: "verticale", dir: "su", w: 3, out: { translate: "0 -52% 0", scale: "0.56" }, in: { translate: "0 24% 0", scale: "1.28" } },
+      { name: "vecchia-risalita-ampia", family: "verticale", dir: "su", w: 3, out: { translate: "0 -30% 0", scale: "0.8" }, in: { translate: "0 48% 0", scale: "0.84" } },
+      { name: "vecchia-risalita-breve", family: "verticale", dir: "su", w: 2, out: { translate: "0 -18% 0", scale: "0.66" }, in: { translate: "0 14% 0", scale: "1.14" } },
+      { name: "vecchio-assestamento", family: "incrocio", dir: "centro", w: 1, out: { translate: "0 -12% 0", scale: "0.82" }, in: { translate: "0 14% 0", scale: "1.06" } },
+      { name: "vecchio-zoom", family: "profondita", dir: "centro", w: 1, out: { translate: "0 0 0", scale: "1.35" }, in: { translate: "0 0 0", scale: "0.6" } },
+      { name: "vecchio-tuffo", family: "profondita", dir: "centro", w: 2, out: { translate: "0 0 0", scale: "2.6" }, in: { translate: "0 0 0", scale: "0.3" } },
+      { name: "vecchia-laterale-sinistra", family: "orizzontale", dir: "sinistra", w: 2, out: { translate: "-26% -6% 0", scale: "0.84" }, in: { translate: "26% 8% 0", scale: "0.94" } },
+      { name: "vecchia-laterale-destra", family: "orizzontale", dir: "destra", w: 2, out: { translate: "26% -6% 0", scale: "0.84" }, in: { translate: "-26% 8% 0", scale: "0.94" } },
+      { name: "vecchia-diagonale", family: "diagonale", dir: "alto-sinistra", w: 1, out: { translate: "-16% -30% 0", scale: "0.72", rotate: "0 0 1 -5deg" }, in: { translate: "14% 30% 0", scale: "1.1", rotate: "0 0 1 4deg" } },
+      { name: "vecchio-respiro", family: "verticale", dir: "su", w: 1, out: { translate: "0 -22% 0", scale: "0.9" }, in: { translate: "0 30% 0", scale: "0.9" } }
     ];
-    var turnDeck = [];
-    function nextTurn() {
-      if (!turnDeck.length) {
-        STAGE_TURNS.forEach(function (t) { for (var n = 0; n < t.w; n++) turnDeck.push(t); });
-        turnDeck.sort(function () { return Math.random() - 0.5; });
+    var turnOldDeck = [], turnRecent = [];
+    function shuffleBag(items) {
+      var a = items.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x;
       }
-      return turnDeck.pop();
+      return a;
+    }
+    function nextTurn() {
+      if (!turnOldDeck.length) {
+        STAGE_TURNS_OLD.forEach(function (t) { for (var n = 0; n < t.w; n++) turnOldDeck.push(t); });
+        turnOldDeck = shuffleBag(turnOldDeck);
+      }
+      var turn = turnOldDeck.pop();
+      if (turnRecent.length && turn.name === turnRecent[turnRecent.length - 1].name && turnOldDeck.length) {
+        var swapAt = turnOldDeck.findIndex(function (t) { return t.name !== turn.name; });
+        if (swapAt >= 0) { var held = turn; turn = turnOldDeck[swapAt]; turnOldDeck[swapAt] = held; }
+      }
+      turnRecent.push(turn);
+      if (turnRecent.length > 24) turnRecent.shift();
+      return turn;
+    }
+    /* Particle backgrounds also rotate as a bag, not in list order. */
+    var stageBgDeck = [], stageBgRecent = [];
+    function nextStageBg() {
+      if (!stageBgDeck.length) stageBgDeck = shuffleBag(STAGE_BG.map(function (_, i) { return i; }));
+      var recent = stageBgRecent.slice(-10), bestAt = stageBgDeck.length - 1;
+      for (var i = stageBgDeck.length - 1; i >= 0; i--) {
+        if (recent.indexOf(stageBgDeck[i]) < 0) { bestAt = i; break; }
+      }
+      stage.fx = stageBgDeck.splice(bestAt, 1)[0];
+      stageBgRecent.push(stage.fx);
+      if (stageBgRecent.length > 60) stageBgRecent.shift();
+      return stage.fx;
     }
 
     /* Moves for a line that stays on screen: a new one every few seconds. */
@@ -655,13 +669,13 @@
       cascata: { dur: 1500, step: 170, words: true, frames: [{ translate: "0 0" }, { translate: "0 0.2em" }, { translate: "0 0" }] },
       increspatura: { dur: 1500, step: 45, frames: [{ translate: "0 0", scale: "1" }, { translate: "0 -0.14em", scale: "1.14" }, { translate: "0 0", scale: "1" }] },
       altalena: { dur: 2200, step: 180, words: true, frames: [{ rotate: "0 0 1 0deg", translate: "0 0" }, { rotate: "0 0 1 -5deg", translate: "0 -0.12em" }, { rotate: "0 0 1 3deg", translate: "0 0.04em" }, { rotate: "0 0 1 0deg", translate: "0 0" }] },
-      luce:    { dur: 1700, step: 190, words: true, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.7) drop-shadow(0 0 0.3em var(--accent))" }, { filter: "brightness(1)" }] },
+      luce:    { dur: 1700, step: 190, words: true, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.7)" }, { filter: "brightness(1)" }] },
       zoom:    { dur: 3200, whole: true, frames: [{ scale: "1" }, { scale: "1.07" }, { scale: "1" }] },
       ola:     { dur: 2200, step: 60, frames: [{ translate: "0 0 0" }, { translate: "0 -0.12em 60px" }, { translate: "0 0 0" }] },
       salto:   { dur: 2000, step: 50, frames: [{ translate: "0 0" }, { translate: "0 -0.16em" }, { translate: "0 0" }] },
       affondo: { dur: 2600, step: 40, frames: [{ translate: "0 0 0" }, { translate: "0 0 60px" }, { translate: "0 0 0" }] },
       dondolo: { dur: 2600, step: 40, frames: [{ rotate: "0 0 1 0deg" }, { rotate: "0 0 1 6deg" }, { rotate: "0 0 1 -4deg" }, { rotate: "0 0 1 0deg" }] },
-      colore:  { dur: 2600, step: 140, words: true, frames: [{ filter: "brightness(1)" }, { filter: "brightness(1.6) drop-shadow(0 0 0.25em var(--accent))" }, { filter: "brightness(1)" }] },
+      colore:  { dur: 2600, step: 140, words: true, frames: [{ filter: "brightness(1) drop-shadow(0 0 0em var(--accent))" }, { filter: "brightness(1.5) drop-shadow(0 0 0.25em var(--accent))" }, { filter: "brightness(1) drop-shadow(0 0 0em var(--accent))" }] },
       parole:  { dur: 1800, step: 260, words: true, frames: [{ scale: "1" }, { scale: "1.16" }, { scale: "1" }] },
       /* k = position, n = how many, row = visual line of a long phrase */
       contromarcia: { dur: 2800, step: 30, words: true, long: true, frames: function (k, n, row) { var x = (row % 2 ? -0.22 : 0.22) + "em 0"; return [{ translate: "0 0" }, { translate: x }, { translate: "0 0" }]; } },
@@ -671,7 +685,7 @@
       zigzag:  { dur: 2000, step: 90, words: true, frames: function (k) { return [{ translate: "0 0" }, { translate: "0 " + (k % 2 ? "0.18em" : "-0.18em") }, { translate: "0 0" }]; } },
       molla:   { dur: 1700, step: 110, words: true, frames: [{ scale: "1 1" }, { scale: "1.12 0.9" }, { scale: "0.95 1.1" }, { scale: "1 1" }] },
       serpente: { dur: 2400, step: 55, long: true, frames: [{ translate: "0 0", rotate: "0 0 1 0deg" }, { translate: "0 -0.16em", rotate: "0 0 1 -9deg" }, { translate: "0 0.08em", rotate: "0 0 1 7deg" }, { translate: "0 0", rotate: "0 0 1 0deg" }] },
-      riflettore: { dur: 1500, step: 200, words: true, long: true, frames: [{ filter: "brightness(1)", scale: "1" }, { filter: "brightness(1.6) drop-shadow(0 0 0.35em var(--accent))", scale: "1.08" }, { filter: "brightness(1)", scale: "1" }] },
+      riflettore: { dur: 1500, step: 200, words: true, long: true, frames: [{ filter: "brightness(1) drop-shadow(0 0 0em var(--accent))", scale: "1" }, { filter: "brightness(1.5) drop-shadow(0 0 0.3em var(--accent))", scale: "1.08" }, { filter: "brightness(1) drop-shadow(0 0 0em var(--accent))", scale: "1" }] },
       spariscilettere: { dur: 1500, step: 70, blink: true, frames: [{ opacity: 1, filter: "blur(0px)" }, { opacity: 0.45, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }] },
       spariscparole: { dur: 1600, step: 320, words: true, blink: true, frames: [{ opacity: 1, filter: "blur(0px)" }, { opacity: 0.45, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }] },
     };
@@ -688,7 +702,7 @@
     var holdDeck = [], holdsSinceBlink = 0, lastHold = "";
     function stageHolds(line, fromMs, spanMs, looping) {
       var words = Array.from(line.querySelectorAll(".st-word"));
-      var letters = Array.from(line.querySelectorAll(".st-ch"));
+      var letters = Array.from(line.querySelectorAll(".st-ch:not(.st-emo)")); /* emoji ride their word: letter holds must not fight their float */
       /* a long phrase gets moves closer together, two of them overlapping */
       var long = words.length >= 7 || letters.length >= 34 || spanMs >= 7000;
       var tops = [];
@@ -738,22 +752,32 @@
        zero and no seam when they repeat. They add to every other move. */
     function loopFrames(fn) {
       var frames = [];
-      for (var i = 0; i <= 32; i++) frames.push(fn(i / 32 * 6.283185));
+      for (var i = 0; i <= 64; i++) frames.push(fn(i / 64 * 6.283185));
       return frames;
     }
-    function stageAlive(line, wordEls) {
+    var aliveWordFrames = null;
+    /* Alive parameters for a line, drawn once. */
+    function alivePreset() {
+      return { amp: (0.45 + settings.stageIntensity * 0.55) * (settings.stageStyle === "calma" ? 0.6 : settings.stageStyle === "concerto" ? 1.3 : 1),
+        side: Math.random() < 0.5 ? -1 : 1, dur: 9000 + Math.random() * 2000 };
+    }
+    function stageAlive(line, wordEls, preset) {
       if (reducedMotionQuery.matches) return;
-      var amp = (0.45 + settings.stageIntensity * 0.55) * (settings.stageStyle === "calma" ? 0.6 : settings.stageStyle === "concerto" ? 1.3 : 1);
-      var side = Math.random() < 0.5 ? -1 : 1;
+      var p = preset || {};
+      var amp = p.amp == null ? (0.45 + settings.stageIntensity * 0.55) * (settings.stageStyle === "calma" ? 0.6 : settings.stageStyle === "concerto" ? 1.3 : 1) : p.amp;
+      var side = p.side == null ? (Math.random() < 0.5 ? -1 : 1) : p.side;
       stage.anims.push(line.animate(loopFrames(function (a) {
         return { translate: (Math.sin(a) * 0.07 * amp * side).toFixed(4) + "em " + (Math.sin(2 * a) * 0.035 * amp).toFixed(4) + "em",
           scale: (1 + (1 - Math.cos(a)) * 0.016 * amp).toFixed(4),
           rotate: "0 0 1 " + (Math.sin(a) * 0.3 * amp * side).toFixed(3) + "deg" };
-      }), { duration: 9000 + Math.random() * 2000, iterations: Infinity, composite: "add" }));
-      wordEls.forEach(function (w, i) {
-        stage.anims.push(w.animate(loopFrames(function (a) {
+      }), { duration: p.dur || (9000 + Math.random() * 2000), iterations: Infinity, composite: "add" }));
+      if (!aliveWordFrames || aliveWordFrames.amp !== amp)
+        aliveWordFrames = { amp: amp, frames: loopFrames(function (a) {
           return { translate: "0 " + (Math.sin(a) * 0.028 * amp).toFixed(4) + "em" };
-        }), { duration: 4200, iterations: Infinity, iterationStart: (i * 0.13) % 1, composite: "add" }));
+        }) };
+      wordEls.forEach(function (w, i) {
+        stage.anims.push(w.animate(aliveWordFrames.frames,
+          { duration: 4200, iterations: Infinity, iterationStart: (i * 0.13) % 1, composite: "add" }));
       });
     }
 
@@ -776,7 +800,8 @@
       cam.clock = (cam.clock || 0) + dt * cam.flow;
       if (playing) camAge += dt;
       if (camAge > 6) camNext();
-      var w = el.clientWidth, h = el.clientHeight, k = Math.min(1, camAge / 6);
+      if (!el._camW || (el._camN = (el._camN || 0) + 1) > 120) { el._camN = 0; el._camW = el.clientWidth; el._camH = el.clientHeight; }
+      var w = el._camW, h = el._camH, k = Math.min(1, camAge / 6);
       var goal = { x: 0, y: 0, s: 1, rx: 0, ry: 0, rz: 0 };
       if (!$("stageArt").classList.contains("on")) {
         if (camShot === "sinistra") { goal.s = 1.08; goal.x = w * 0.022; goal.ry = -7; }
@@ -805,17 +830,103 @@
       var omega = 0.9, decay = Math.exp(-omega * dt); /* slower spring: no opposite-side snap */
       for (var key in camV) {
         var d = cam[key] - goal[key], j = (camV[key] + omega * d) * dt;
-        camV[key] = Math.max(-2.5, Math.min(2.5, (camV[key] - omega * j) * decay));
+        var vmax = key === "x" || key === "y" ? 120 : key === "s" ? 0.25 : 18; camV[key] = Math.max(-vmax, Math.min(vmax, (camV[key] - omega * j) * decay));
         cam[key] = goal[key] + (d + j) * decay;
       }
-      el.style.transform = "perspective(1400px) translate3d(" + cam.x.toFixed(2) + "px," + cam.y.toFixed(2) + "px,0) rotateX(" +
+      var camStr = "perspective(1400px) translate3d(" + cam.x.toFixed(2) + "px," + cam.y.toFixed(2) + "px,0) rotateX(" +
         cam.rx.toFixed(3) + "deg) rotateY(" + cam.ry.toFixed(3) + "deg) rotateZ(" + cam.rz.toFixed(3) + "deg) scale(" + cam.s.toFixed(4) + ")";
+      if (cam._written !== camStr) { cam._written = camStr; el.style.transform = camStr; }
     }
+
+
 
     /* The highlighted word itself grows towards the centre and comes back:
        no copy, so at rest its transform is empty and it is exactly in place. */
+    /* The key word is only highlighted when the singing reaches it.
+       The hot class used to paint it in the accent colour from the
+       moment the line was built, so a key word at the end of the
+       phrase (often the last word) looked highlighted all along.
+       Now the colour is born at the word's estimated onset, with a
+       smooth swell and a halo of light that grows and settles; the
+       per-word wobble is a separate composite animation and keeps
+       running underneath. No filter ever touches the glyph, so its
+       edges stay sharp. The animations live in stage.anims, so they
+       follow pause and seek like everything else. */
+    function hotArrival(el, onsetMs, line, opts) {
+      if (!el) return;
+      opts = opts || {};
+      var cls = line ? line.className : "";
+      var delay = Math.max(0, onsetMs || 0);
+      var dur = reducedMotionQuery.matches ? 350 : 680;
+      var ease = "cubic-bezier(0.45, 0, 0.55, 1)";
+      if (/st-targhe/.test(cls)) {
+        /* the accent plate itself is the highlight: it fades in on arrival */
+        stage.anims.push(el.animate([
+          { backgroundImage: "linear-gradient(180deg, #fff 55%, color-mix(in srgb, var(--accent) 14%, #e9e9ef))" },
+          { backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent))" }
+        ], { duration: dur, delay: delay, easing: ease, fill: "both" }));
+      } else if (/st-outline/.test(cls)) {
+        /* outlined glyphs fill with white only when sung */
+        Array.prototype.forEach.call(el.querySelectorAll(".st-ch:not(.st-emo)"), function (c) {
+          stage.anims.push(c.animate([{ color: "transparent" }, { color: "#fff" }],
+            { duration: dur, delay: delay, easing: ease, fill: "both" }));
+        });
+      } else if (!/st-(sfumato|copertina|maschera|inchiostro|acqua|velo)|pl-karaoke/.test(cls)) {
+        /* gradient-clipped looks keep their own fill: colour would break it */
+        stage.anims.push(el.animate([{ color: "#fff" }, { color: "var(--accent)" }],
+          { duration: dur, delay: delay, easing: ease, fill: "both" }));
+      }
+      if (reducedMotionQuery.matches) return;
+      var swell = opts.scale == null ? 1.07 : opts.scale;
+      if (swell > 1) stage.anims.push(el.animate([
+        { scale: "1", translate: "0 0", easing: ease },
+        { scale: String(swell), translate: "0 -0.045em", offset: 0.45, easing: ease },
+        { scale: "1", translate: "0 0" }
+      ], { duration: 950, delay: delay, composite: "add" }));
+      if (opts.halo !== false && !/st-(neon|bagliore|insegna|lucciole|costellazione|fuoco|eco|rilievo|glitch|strati|specchio)/.test(cls))
+        stage.anims.push(el.animate([
+          { textShadow: "0 0 0em transparent", easing: ease },
+          { textShadow: "0 0 0.42em var(--accent)", offset: 0.45, easing: ease },
+          { textShadow: "0 0 0em transparent" }
+        ], { duration: 1250, delay: delay }));
+    }
     var HERO_MOVES = ["tuffo", "orbita", "respiro", "onda"], heroDeck = [];
     function smooth(x) { x = clamp(x, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
+    /* Oversampled hero raster, prepared synchronously while the line is
+       built (before first paint): the inner word is typeset k times
+       larger and the lift wrapper scales it back by exactly 1/k, so the
+       resting geometry is identical and there is no pre-settle, clone or
+       later deflate. Hero zoom then spends the extra raster instead of
+       stretching the native bitmap. Cover-clipped words are excluded:
+       their fixed background mapping would move. */
+    function heroPrepareRaster(plan, line) {
+      if (!plan || !plan.word || /st-copertina/.test(line.className)) return;
+      var lift = plan.word, word = lift.firstChild;
+      if (!word) return;
+      var w = word.offsetWidth, h = word.offsetHeight;
+      var font = parseFloat(getComputedStyle(line).fontSize) || 0;
+      if (!w || !h || !font) return;
+      var big = Math.max(1.12, Math.min(line.clientWidth * 0.8 / w, line.clientHeight * 0.5 / h, 3));
+      big = Math.min(big, Math.max(1.05, line.clientWidth * 0.92 / (w * 1.25)));
+      var coarse = coarsePointerQuery.matches;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var areaCap = coarse ? 2600000 : 4500000;
+      var k = Math.min(big * 1.52, coarse ? 2.4 : 2.8,
+        Math.sqrt(areaCap / Math.max(1, w * h)) / dpr, 1100 / font);
+      if (!(k >= 1.2)) return;
+      plan.rasterK = k;
+      plan.geo = { w: w, h: h, lineW: line.clientWidth, lineH: line.clientHeight,
+        dx: line.clientWidth / 2 - (lift.offsetLeft + w / 2),
+        dy: line.clientHeight / 2 - (lift.offsetTop + h / 2), big: big };
+      lift.classList.add("st-raster");
+      lift.style.width = w + "px"; lift.style.height = h + "px";
+      lift.style.flex = "none"; lift.style.position = "relative";
+      lift.style.transform = "scale(" + (1 / k).toFixed(5) + ")";
+      word.style.position = "absolute"; word.style.left = "50%"; word.style.top = "50%";
+      word.style.fontSize = (font * k).toFixed(2) + "px";
+      word.style.marginLeft = (-word.offsetWidth / 2) + "px";
+      word.style.marginTop = (-word.offsetHeight / 2) + "px";
+    }
     function heroStart(plan) {
       heroDrop();
       if (!heroDeck.length) heroDeck = HERO_MOVES.slice().sort(function () { return Math.random() - 0.5; });
@@ -828,7 +939,10 @@
     /* On a line change the word is left where it is and leaves with its line. */
     function heroDrop() { stage.hero = null; stage.focus = null; }
     function heroRest(h) {
-      h.word.style.transform = h.word.style.zIndex = "";
+      /* Never deflate: returning to exactly 1/k keeps the oversampled
+         raster and avoids a re-raster settle at the end of the hero. */
+      h.word.style.transform = h.rasterK ? "scale(" + (1 / h.rasterK).toFixed(5) + ")" : "";
+      h.word.style.zIndex = "";
       h.others.forEach(function (w) { w.style.filter = ""; w.style.scale = ""; });
       Array.prototype.forEach.call(h.word.querySelectorAll(".st-ch"), function (c) { c.style.translate = ""; c.style.color = ""; });
     }
@@ -856,10 +970,17 @@
       if (!up && !h.waved) { h.waved = true; heroWave(h); }
       if (!up && h.e < 0.002 && Math.abs(h.v) < 0.02) { heroRest(h); stage.hero = null; return; }
       var e = h.e, seen = clamp(e, 0, 1);
-      var el = h.word, line = h.line, w = el.offsetWidth, hh = el.offsetHeight;
-      var dx = line.clientWidth / 2 - (el.offsetLeft + w / 2), dy = line.clientHeight / 2 - (el.offsetTop + hh / 2);
-      var big = Math.max(1.12, Math.min(line.clientWidth * 0.8 / w, line.clientHeight * 0.5 / hh, 3));
-      big = Math.min(big, Math.max(1.05, line.clientWidth * 0.92 / (w * 1.25)));
+      var el = h.word, line = h.line;
+      /* Geometry cached at build: reading offset/client sizes every
+         frame after style writes forced layout in the hero path. */
+      var geo = h.geo || (h.geo = { w: el.offsetWidth, h: el.offsetHeight,
+        lineW: line.clientWidth, lineH: line.clientHeight,
+        dx: line.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2),
+        dy: line.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2), big: 0 });
+      var w = geo.w, hh = geo.h, dx = geo.dx, dy = geo.dy;
+      var big = geo.big || (geo.big = Math.min(
+        Math.max(1.12, Math.min(geo.lineW * 0.8 / w, geo.lineH * 0.5 / hh, 3)),
+        Math.max(1.05, geo.lineW * 0.92 / (w * 1.25))));
       var q = clamp((t - h.from) / (out + h.fall - h.from), 0, 1), rx = 0, ry = 0;
       /* keeps easing closer for as long as it is held */
       var s = (1 + (big - 1) * e) * (1 + 0.09 * smooth(q) * seen);
@@ -872,13 +993,13 @@
       if (h.move === "orbita") { ry = Math.sin(q * 6.283) * 9 * e; rx = Math.sin(q * 3.1416) * 4 * e; s *= 1 + Math.sin(q * 3.1416) * 0.07 * e; }
       if (h.move === "respiro") s *= 1 + Math.sin(q * 3.1416) * 0.09 * e;
       /* traiettorie aggiuntive: partono e tornano a zero */
-      var floatX = 0, roll = 0, env = Math.sin(q * Math.PI) * seen, ww = line.clientWidth;
+      var floatX = 0, roll = 0, env = Math.sin(q * Math.PI) * seen, ww = geo.lineW;
       if (h.move === "marea") { floatX = Math.sin(q * 6.283) * ww * 0.05 * env; floatY += Math.sin(q * 12.566) * hh * 0.09 * env; }
       if (h.move === "altalena") { roll = Math.sin(q * 9.425) * 5 * env; floatX = Math.sin(q * 9.425) * ww * 0.025 * env; }
       if (h.move === "avvicina") { s *= 1 + 0.22 * env * env; rx = -12 * env; }
       if (h.move === "arco") { floatX = -Math.cos(q * Math.PI) * ww * 0.07 * env; floatY -= env * hh * 0.28; roll = -Math.cos(q * Math.PI) * 4 * env; }
       /* mai oltre i bordi: limita grandezza e spostamento laterale */
-      var room = Math.max(0, (line.clientWidth * 0.94 - w * s) / 2);
+      var room = Math.max(0, (geo.lineW * 0.94 - w * s) / 2);
       floatX = room ? room * Math.tanh(floatX / room) : 0;
       /* The letters trail behind while it moves and straighten when it stops;
          while it is held a glint of light runs across them. */
@@ -886,19 +1007,26 @@
       var speed = clamp(h.v, -7, 7);
       var sweep = ((t - h.peak) / 70) - 2;
       Array.prototype.forEach.call(letters, function (c, i) {
-        var bend = 0;
-        if (h.move === "onda") bend += Math.sin(t / 260 - i * 0.55) * 0.08 * seen;
-        c.style.translate = "0 " + bend.toFixed(4) + "em";
-        if (h.glint) c.style.color = t < out && Math.abs(i - sweep) < 1.5 ? "#fff" : "";
+        var bend = h.move === "onda" ? Math.sin(t / 260 - i * 0.55) * 0.08 * seen : 0;
+        var tr = "0 " + bend.toFixed(4) + "em";
+        if (c._heroTr !== tr) { c._heroTr = tr; c.style.translate = tr; }
+        if (h.glint) {
+          var col = t < out && Math.abs(i - sweep) < 1.5 ? "#fff" : "";
+          if (c._heroCol !== col) { c._heroCol = col; c.style.color = col; }
+        }
       });
       var rz = -speed * 0.12 + roll;
       if (!h.burst && h.e > 0.85) { h.burst = true; stagePulse(); }
       el.style.position = "relative"; el.style.zIndex = "6";
-      el.style.transform = "translate3d(" + (dx * e + floatX).toFixed(2) + "px," + (dy * e + floatY).toFixed(2) + "px," + (2 * e).toFixed(2) + "px) perspective(1600px) rotateZ(" + rz.toFixed(3) + "deg) rotateX(" + rx.toFixed(3) + "deg) rotateY(" + ry.toFixed(3) + "deg) scale(" + s.toFixed(4) + ")";
-      h.others.forEach(function (o) {
-        o.style.filter = "opacity(" + (1 - 0.86 * seen).toFixed(3) + ")";
-        o.style.scale = (1 - 0.1 * seen).toFixed(4);
-      });
+      el.style.transform = "translate3d(" + (dx * e + floatX).toFixed(2) + "px," + (dy * e + floatY).toFixed(2) + "px," + (2 * e).toFixed(2) + "px) perspective(1600px) rotateZ(" + rz.toFixed(3) + "deg) rotateX(" + rx.toFixed(3) + "deg) rotateY(" + ry.toFixed(3) + "deg) scale(" + (s / (h.rasterK || 1)).toFixed(5) + ")";
+      var seenQ = Math.round(seen * 100) / 100;
+      if (h._seenQ !== seenQ) {
+        h._seenQ = seenQ;
+        h.others.forEach(function (o) {
+          o.style.filter = "opacity(" + (1 - 0.86 * seenQ).toFixed(3) + ")";
+          o.style.scale = (1 - 0.1 * seenQ).toFixed(4);
+        });
+      }
     }
 
     /* Follows the voice: the word being sung grows and lights up, the others
@@ -934,14 +1062,15 @@
         if (!live && it.e < 0.003 && it.dim < 0.003) { st.scale = st.translate = st.filter = st.zIndex = st.position = ""; return; }
         st.position = "relative";
         st.zIndex = i === now ? "2" : "1";
-        var sig = it.e.toFixed(3) + "|" + it.dim.toFixed(3) + "|" + now;
+        var eq = Math.round(it.e * 50) / 50, dq = Math.round(it.dim * 50) / 50;
+        var sig = eq + "|" + dq + "|" + now;
         if (sig === it.sig) return;
         it.sig = sig;
-        st.scale = (1 + 0.12 * it.e - 0.05 * it.dim).toFixed(4);
-        st.translate = "0 " + (-0.07 * it.e).toFixed(4) + "em";
+        st.scale = (1 + 0.12 * eq - 0.05 * dq).toFixed(4);
+        st.translate = "0 " + (-0.07 * eq).toFixed(4) + "em";
         /* blurring words is the costliest part: dim only on a slow computer */
-        st.filter = quality.level ? "opacity(" + (1 - 0.5 * it.dim).toFixed(3) + ")" : "blur(" + (Math.round(20 * it.dim) / 4) + "px) opacity(" + (1 - 0.45 * it.dim).toFixed(3) + ") drop-shadow(0 0 " +
-          (0.28 * it.e).toFixed(3) + "em var(--accent))";
+        st.filter = quality.level ? "opacity(" + (1 - 0.5 * dq).toFixed(3) + ")" : "blur(" + (5 * dq).toFixed(3) + "px) opacity(" + (1 - 0.45 * dq).toFixed(3) + ") drop-shadow(0 0 " +
+          (0.24 * eq).toFixed(3) + "em var(--accent))";
       });
     }
 
@@ -969,9 +1098,9 @@
     /* Three decks dealt in turn, so cascades and light come back regularly
        and the other effects all get their go. */
     var FX_CASCADE = ["cascata", "cascatalettere", "cascataluce", "gradini", "risalita", "domino", "pioggia"];
-    var FX_GLOW = ["neon", "insegna", "lucciole", "scintillio", "respiroluce", "bagliore"];
-    var FX_MASK = ["iride", "lama", "saracinesca", "rombo", "sipario", "emersione", "apertura"];
-    var FX_SMOOTH = ["aurora", "sollevo", "profondo", "raccolta", "planata", "sboccio", "lente", "salita", "velluto"];
+    var FX_GLOW = ["neon", "insegna", "lucciole", "scintillio", "respiroluce", "bagliore", "alternanza", "maschera"];
+    var FX_MASK = [];
+    var FX_SMOOTH = ["aurora", "sollevo", "profondo", "raccolta", "planata", "sboccio", "lente", "salita", "velluto", "maschera", "strati", "copertina", "zoomdentro", "sottopassaggio"];
     var fxDecks = {};
     /* Semantic direction: the words choose the staging. Each theme maps
        lyric vocabulary (IT/EN) to effects and a background scene. */
@@ -979,14 +1108,14 @@
       { words:"mare onda onde oceano acqua pioggia lacrime piango fiume lago sea ocean wave rain tears river mar mer meer praia playa spiaggia temporale tuono fulmine", fx:["riflesso","marea","galleggia","pioggia"], bg:"mareggiata" },
       { words:"fuoco fiamma fiamme brucia bruciare caldo sole estate fire burn burning sun summer", fx:["fiamma","bagliore","neon","scintillio"], bg:"fiamme" },
       { words:"notte luna buio ombra stelle stella night moon dark shadow star stars noche nuit nacht noite luna lune mond lua mezzanotte", fx:["costellazione","eclissi","lucciole","fantasmi"], bg:"costellazioni" },
-      { words:"luce luci brilla splende alba giorno light lights shine morning", fx:["cascataluce","insegna","bagliore","iride"], bg:"raggi" },
+      { words:"luce luci brilla splende alba giorno light lights shine morning", fx:["cascataluce","insegna","bagliore","maschera"], bg:"raggi" },
       { words:"volare volo vola ali cielo libero libera vento fly flying wings sky free wind", fx:["decollo","planata","ventata","galleggia"], bg:"scie" },
       { words:"cado cadere giu fondo abisso fall falling down deep", fx:["gravita","abisso","pioggia","discesa"], bg:"tunnel" },
       { words:"amore amo ama cuore bacio innamorato love heart kiss amor amour liebe corazon coeur herz coracao passione desiderio abbraccio", fx:["battito","sboccio","poesia","aurora"], bg:"cuori" },
       { words:"addio perso sola solo vuoto niente mai broken goodbye alone empty never", fx:["nebbia","svanisci","fantasmi","eclissi"], bg:"pioggialuce" },
       { words:"balla ballare festa musica ritmo dance dancing party music rhythm", fx:["battito","corsa","manifesto","ondaurto"], bg:"equalizzatore" },
       { words:"strada viaggio lontano mondo correre corri macchina road travel world run drive", fx:["incrocio","corsa","ventata","diagonale"], bg:"meteore" },
-      { words:"tempo sempre ieri domani ricordo ricordi time always yesterday tomorrow memory memories", fx:["pendolo","macchina","nebbia","lente"], bg:"spirale" },
+      { words:"tempo sempre ieri domani ricordo ricordi time always yesterday tomorrow memory memories", fx:["pendolo","lente","nebbia","lente"], bg:"spirale" },
       { words:"neve freddo inverno ghiaccio snow cold winter ice", fx:["pioggia","foschia","velluto","contorno"], bg:"neve" },
       { words:"fiore fiori rosa primavera flower flowers rose spring", fx:["sboccio","poesia","galleggia","aurora"], bg:"bolle" },
       { words:"casa casa mia home house", fx:["salita","aurora","poesia","lente"], bg:"bokeh" }
@@ -1043,7 +1172,7 @@
       return bestErr < 0.09 ? best : 0;
     }
     var FX_CALMA = ["aurora","sollevo","velluto","lente","salita","poesia","galleggia","riflesso","inchiostro","eclissi","foschia","bolla"];
-    var FX_CONCERTO = ["impatto","manifesto","neon","fiamma","glitch","ondaurto","turbine","esplosa","incrocio","battito","cascataluce","bagliore","targhe"];
+    var FX_CONCERTO = ["impatto","manifesto","neon","fiamma","battito","ondaurto","turbine","esplosa","incrocio","battito","cascataluce","bagliore","targhe"];
     var FX_CINEMA = ["zoomlento","zoomdentro","lente","contorno","eclissi","specchio","copertina","aurora","profondo","vetro","costellazione"];
     function stageDraw(energy) {
       stage.turnNo = (stage.turnNo || 0) + 1;
@@ -1054,15 +1183,15 @@
         if (pick === stage.last) pick = pool[(pool.indexOf(pick) + 1) % pool.length];
         return (stage.last = pick);
       }
-      var kind = ["smooth", "cascade", "mask", "smooth", "glow", "other"][stage.turnNo % 6];
+      var kind = ["smooth", "cascade", "smooth", "glow", "other", "smooth"][stage.turnNo % 6];
       if (!fxDecks[kind] || !fxDecks[kind].length) {
-        fxDecks[kind] = (kind === "cascade" ? FX_CASCADE : kind === "glow" ? FX_GLOW : kind === "mask" ? FX_MASK : kind === "smooth" ? FX_SMOOTH : Object.keys(STAGE_FX).filter(function (n) {
-          return FX_CASCADE.indexOf(n) < 0 && FX_GLOW.indexOf(n) < 0 && FX_MASK.indexOf(n) < 0 && FX_SMOOTH.indexOf(n) < 0;
+        fxDecks[kind] = (kind === "cascade" ? FX_CASCADE : kind === "glow" ? FX_GLOW : kind === "smooth" ? FX_SMOOTH : Object.keys(STAGE_FX).filter(function (n) {
+          return FX_CASCADE.indexOf(n) < 0 && FX_GLOW.indexOf(n) < 0 && FX_SMOOTH.indexOf(n) < 0;
         })).slice().sort(function () { return Math.random() - 0.5; });
       }
       var name = fxDecks[kind].pop();
       stage.sinceBlinky = (stage.sinceBlinky || 0) + 1;
-      if (/^(svanisci|fantasmi|interferenza|alternanza)$/.test(name)) {
+      if (/^(svanisci|fantasmi)$/.test(name)) {
         if (stage.sinceBlinky < 10) { stage.turnNo--; return stageDraw(); }
         stage.sinceBlinky = 0;
       }
@@ -1075,19 +1204,156 @@
     function stageFit(line, withArt) {
       if (line.dataset.regia) { plusFit(line); return; }
       var holder = $("stageText");
-      var room = line.clientHeight * (withArt ? 0.42 : 1);
-      var lo = 16, hi = Math.min(room * (withArt ? 0.7 : 0.5), holder.clientWidth * (withArt ? 0.11 : 0.24));
+      var stacked = line.classList.contains("st-stack");
+      /* No fit cache and no inline translate: reference refits every
+         line, and an inline offset is suppressed by the replace
+         entrance then reappears in one frame when it ends. */
+      /* Stacked poster words reserve room for entrance scale, camera,
+         alive and chorus swell together: fitted to the resting box alone
+         they used to touch the top and bottom edges once animated. */
       var words = Array.from(line.querySelectorAll(".st-word"));
-      for (var n = 0; n < 9; n++) {
+      /* Long plain phrase: two balanced rows at a dignified size, never
+         one small caption row lost in empty space. The break is chosen
+         once (closest row lengths, at least two words a side, a bonus
+         for breaking after punctuation) and kept across refits, so the
+         line geometry below already includes it. */
+      var fitBreakAt = -1;
+      var totalChars = words.reduce(function (a, w) { return a + w.textContent.length + 1; }, 0);
+      var longLine = !withArt && !stacked && words.length >= 6 && totalChars >= 34;
+      if (longLine) {
+        line.classList.add("st-long");
+        if (!line.querySelector(".st-break")) {
+          var bestAt = -1, bestCost = Infinity, runLen = 0;
+          for (var bi = 0; bi < words.length - 1; bi++) {
+            runLen += words[bi].textContent.length + 1;
+            if (bi < 1 || words.length - bi - 1 < 2) continue; /* no orphan word */
+            var cost = Math.abs(totalChars - 2 * runLen) -
+              (/[,.;:!?]$/.test(words[bi].textContent) ? 6 : 0);
+            if (cost < bestCost) { bestCost = cost; bestAt = bi; }
+          }
+          if (bestAt >= 0) {
+            fitBreakAt = bestAt;
+            var brk = document.createElement("span");
+            brk.className = "st-break"; brk.setAttribute("aria-hidden", "true");
+            var anchor = words[bestAt + 1].closest(".st-lift") || words[bestAt + 1];
+            line.insertBefore(brk, anchor);
+          }
+        }
+      }
+      /* Intro room/caps are the reference v1.2.0 values exactly
+         (0.42 height, 0.7 room, 0.11 holder width, 0.96 word width);
+         the singer subtitle under the title is measured inside that
+         same room so the whole block stays above the bottom caption.
+         Other lines keep the cumulative animated reserve. */
+      var room = line.clientHeight * (withArt ? 0.42 : stacked ? 0.68 : longLine ? 0.72 : 0.74);
+      var introArtist = withArt ? line.querySelector(".st-intro-artist") : null;
+      var lineWidth = line.clientWidth;
+      var lo = 16, hi = Math.min(room * (withArt ? 0.7 : stacked ? 0.42 : 0.5), holder.clientWidth * (withArt ? 0.11 : stacked ? 0.18 : 0.22));
+      /* One compact geometry pass per candidate, without allocating three
+         temporary arrays on each iteration. Keep all nine precision steps. */
+      for (var n = 0; n < (withArt ? 9 : 8); n++) {
         var mid = (lo + hi) / 2;
         line.style.fontSize = mid + "px";
-        var tops = words.map(function (w) { return inLine(w, line).y; });
-        var low = words.map(function (w) { return inLine(w, line).y + w.offsetHeight; });
-        var fits = Math.max.apply(null, low) - Math.min.apply(null, tops) <= room + 1 &&
-          words.every(function (w) { return w.offsetWidth <= line.clientWidth * 0.96; });
+        var minTop = Infinity, maxBottom = -Infinity, fits = true;
+        for (var i = 0; i < words.length; i++) {
+          var word = words[i], y = inLine(word, line).y, bottom = y + word.offsetHeight;
+          if (y < minTop) minTop = y;
+          if (bottom > maxBottom) maxBottom = bottom;
+          if (word.offsetWidth > lineWidth * (withArt ? 0.96 : stacked ? 0.72 : 0.78)) fits = false;
+        }
+        if (introArtist) {
+          var artistY = inLine(introArtist, line).y;
+          if (artistY < minTop) minTop = artistY;
+          if (artistY + introArtist.offsetHeight > maxBottom) maxBottom = artistY + introArtist.offsetHeight;
+        }
+        fits = fits && maxBottom - minTop <= room + 1;
         if (fits) lo = mid; else hi = mid;
       }
       line.style.fontSize = lo + "px";
+      /* Same whole-composition check as the regie: the wrapped rows
+         (emoji included) must fit with reserve for camera, alive and
+         chorus scale, and sit on the optical centre, not top-left. */
+      for (var guard = 0; guard < 4; guard++) {
+        var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+        words.forEach(function (word) {
+          var at = inLine(word, line);
+          bx0 = Math.min(bx0, at.x); by0 = Math.min(by0, at.y);
+          bx1 = Math.max(bx1, at.x + word.offsetWidth); by1 = Math.max(by1, at.y + word.offsetHeight);
+        });
+        if (introArtist) {
+          var aAt = inLine(introArtist, line);
+          bx0 = Math.min(bx0, aAt.x); by0 = Math.min(by0, aAt.y);
+          bx1 = Math.max(bx1, aAt.x + introArtist.offsetWidth);
+          by1 = Math.max(by1, aAt.y + introArtist.offsetHeight);
+        }
+        var maxBoxW = lineWidth * (withArt ? 0.96 : stacked ? 0.78 : 0.78);
+        if (!words.length || ((bx1 - bx0) <= maxBoxW && (by1 - by0) <= room)) break;
+        lo *= Math.min(maxBoxW / (bx1 - bx0), room / (by1 - by0)) * 0.98;
+        line.style.fontSize = lo + "px";
+      }
+      function captureFit() {
+        var geo = [], cx0 = Infinity, cy0 = Infinity, cx1 = -Infinity, cy1 = -Infinity;
+        var tops = [], widest = 0;
+        words.forEach(function (word) {
+          var at = inLine(word, line);
+          geo.push({ x: at.x, y: at.y, w: word.offsetWidth, h: word.offsetHeight });
+          cx0 = Math.min(cx0, at.x); cy0 = Math.min(cy0, at.y);
+          cx1 = Math.max(cx1, at.x + word.offsetWidth); cy1 = Math.max(cy1, at.y + word.offsetHeight);
+          widest = Math.max(widest, word.offsetWidth);
+          if (!tops.some(function (top) { return Math.abs(top - at.y) < Math.max(2, lo * 0.25); })) tops.push(at.y);
+        });
+        if (introArtist) {
+          var fitArtistAt = inLine(introArtist, line);
+          cx0 = Math.min(cx0, fitArtistAt.x); cy0 = Math.min(cy0, fitArtistAt.y);
+          cx1 = Math.max(cx1, fitArtistAt.x + introArtist.offsetWidth);
+          cy1 = Math.max(cy1, fitArtistAt.y + introArtist.offsetHeight);
+        }
+        return { geo: geo, rows: tops.length, widest: widest,
+          box: words.length ? { x: cx0, y: cy0, w: cx1 - cx0, h: cy1 - cy0 } : { x: 0, y: 0, w: 0, h: 0 } };
+      }
+      var fitted = captureFit();
+      /* One-row phrases were fitted like a wrapped block: box 0.78 of
+         the line and font cap 0.37 of its height left a centred caption
+         in a lot of empty frame. If (and only if) the resting phrase is
+         already one row, scale it analytically into the unused frame
+         before first paint: box/word 0.90 of the line, room 0.80 of
+         the height, cap 0.44 of the height or 0.27 of holder width.
+         The resting box is then about 73% of viewport width; camera
+         (1.09) x alive (about 1.05) x chorus pulse (up to 1.088)
+         peaks near 90%, with glow feathering past it unclipped.
+         Multiline, stacked, long two-row and intro fits are untouched,
+         and the verification below can only shrink back toward the
+         baseline, never wrap the phrase or settle after paint. */
+      if (!withArt && !stacked && !longLine && fitted.rows === 1 && fitted.box.w > 0 && fitted.box.h > 0) {
+        var baseSize = lo;
+        var boostRoom = line.clientHeight * 0.80;
+        var boostCap = Math.min(boostRoom * 0.55, holder.clientWidth * 0.27);
+        var boostBoxW = lineWidth * 0.90;
+        var boostScale = Math.min(boostCap / lo, boostBoxW / fitted.box.w,
+          boostRoom / fitted.box.h, boostBoxW / Math.max(1, fitted.widest));
+        if (boostScale > 1.01) {
+          lo *= boostScale;
+          line.style.fontSize = lo + "px";
+          fitted = captureFit();
+          for (var boostGuard = 0; boostGuard < 4 &&
+              (fitted.rows !== 1 || fitted.box.w > boostBoxW * 1.01 || fitted.box.h > boostRoom * 1.01); boostGuard++) {
+            lo *= 0.98;
+            line.style.fontSize = lo + "px";
+            fitted = captureFit();
+          }
+          if (lo < baseSize || fitted.rows !== 1) {
+            lo = baseSize;
+            line.style.fontSize = lo + "px";
+            fitted = captureFit();
+          }
+        }
+      }
+      line._wordGeo = fitted.geo;
+      line._fitBox = fitted.box;
+      if (fitBreakAt < 0) {
+        var existingBreak = line.querySelector(".st-break");
+        if (existingBreak) fitBreakAt = Array.prototype.indexOf.call(line.children, existingBreak) - 1;
+      }
     }
     /* Resting position of a word inside its line (ignores animations). */
     function inLine(el, line) {
@@ -1103,22 +1369,23 @@
       var ox = box.left - base.left + (box.width - holder.offsetWidth) / 2 + line.offsetLeft;
       var oy = box.top - base.top + (box.height - holder.offsetHeight) / 2 + line.offsetTop + (withArt ? line.clientHeight * 0.29 : 0);
       wordEls.forEach(function (w, i) {
-        var at = inLine(w, line);
-        stage.parts.push({ kind: "alone", age: -delays[i] / 1000, life: 2.2, x: ox + at.x + w.offsetWidth / 2, y: oy + at.y + w.offsetHeight / 2,
-          vx: 0, vy: 0, r: Math.max(w.offsetWidth, w.offsetHeight) * 0.8 });
+        var g = line._wordGeo && line._wordGeo[i];
+        var at = g || inLine(w, line), ww = g ? g.w : w.offsetWidth, hh = g ? g.h : w.offsetHeight;
+        stage.parts.push({ kind: "alone", age: -delays[i] / 1000, life: 2.2, x: ox + at.x + ww / 2, y: oy + at.y + hh / 2,
+          vx: 0, vy: 0, r: Math.max(ww, hh) * 0.8 });
       });
     }
 
-    /* Bridges: one movement that starts far out in the background and ends
+    /* Light trails: one movement that starts far out in the background and ends
        on the words, in the order they are sung. The word answers when the
        light reaches it, and the scene behind swells with it. */
-    var BRIDGES = ["scia", "anello", "fascio", "condensa", "onda", "corrente", "gocce"], bridgeDeck = [], bridgeSince = 1;
-    function bridgeClear() {
+    var LIGHT_TRAILS = ["scia", "anello", "condensa", "onda", "corrente", "gocce"], lightTrailDeck = [], lightTrailSince = 1;
+    function lightTrailClear() {
       /* what is still on its way fades out instead of vanishing */
       stage.parts = stage.parts.filter(function (p) {
         if (p.kind.indexOf("ponte") !== 0) return true;
         if (p.age < 0) return false;
-        if (!p.kill) { p.kill = 0.45; p.killAge = p.age; }
+        if (!p.kill) { p.kill = 0.9; p.killAge = p.age; } /* elegant closing: retract and dissolve, never vanish */
         return true;
       });
     }
@@ -1128,7 +1395,7 @@
       el.style.position = "relative";
       stage.anims.push(el.animate([{ zIndex: 4 }, { zIndex: 4 }], { delay: delay, duration: ms }));
     }
-    function bridgeWord(word, delay, strong) {
+    function lightTrailWord(word, delay, strong) {
       lift(word, delay, 1000);
       if (quality.level === 2) {
         stage.anims.push(word.animate(soft([{ scale: "1" }, { scale: strong ? "1.1" : "1.06", offset: 0.3 }, { scale: "1" }]), { duration: 1300, delay: delay, composite: "add" }));
@@ -1136,29 +1403,30 @@
       }
       stage.anims.push(word.animate(soft([
         { filter: "brightness(1) drop-shadow(0 0 0em " + S.accent + ")", scale: "1" },
-        { filter: "brightness(1.5) drop-shadow(0 0 0.4em " + S.accent + ")", scale: strong ? "1.1" : "1.06", offset: 0.3 },
+        { filter: "brightness(1.42) drop-shadow(0 0 0.3em " + S.accent + ")", scale: strong ? "1.1" : "1.06", offset: 0.3 },
         { filter: "brightness(1) drop-shadow(0 0 0em " + S.accent + ")", scale: "1" }
       ]), { duration: 1300, delay: delay, composite: "add" }));
     }
-    function bridgeStart(line, wordEls, words, spanMs) {
+    function lightTrailStart(line, wordEls, words, spanMs) {
       if (reducedMotionQuery.matches || !wordEls.length || spanMs < 1900) return;
       /* two lines in three */
-      if (++bridgeSince % 3 === 0) return;
-      if (!bridgeDeck.length) bridgeDeck = plusShuffle(BRIDGES.slice());
-      var kind = bridgeDeck.pop();
+      if (++lightTrailSince % 3 === 0) return;
+      if (!lightTrailDeck.length) lightTrailDeck = plusShuffle(LIGHT_TRAILS.slice());
+      var kind = lightTrailDeck.pop();
       var holder = $("stageText"), box = holder.getBoundingClientRect(), canvas = $("stageFx"), base = canvas.getBoundingClientRect();
       var W = canvas.clientWidth, H = canvas.clientHeight;
       var ox = box.left - base.left + (box.width - holder.offsetWidth) / 2 + line.offsetLeft;
       var oy = box.top - base.top + (box.height - holder.offsetHeight) / 2 + line.offsetTop;
-      var spots = wordEls.map(function (w) {
-        var at = inLine(w, line);
-        return { el: w, x: ox + at.x + w.offsetWidth / 2, y: oy + at.y + w.offsetHeight / 2, w: w.offsetWidth, h: w.offsetHeight };
+      var spots = wordEls.map(function (w, i) {
+        var g = line._wordGeo && line._wordGeo[i];
+        var at = g || inLine(w, line), ww = g ? g.w : w.offsetWidth, hh = g ? g.h : w.offsetHeight;
+        return { el: w, x: ox + at.x + ww / 2, y: oy + at.y + hh / 2, w: ww, h: hh };
       });
       var times = plusTiming(words, spanMs);
-      if (FLOW_BRIDGES[kind]) {
+      if (FLOW_LIGHT_TRAILS[kind]) {
         var some = wordEls.slice(0, 16);
-        var when = FLOW_BRIDGES[kind](some, times, spanMs, W, H);
-        some.forEach(function (w, i) { bridgeWord(w, when(i), false); });
+        var when = FLOW_LIGHT_TRAILS[kind](some, times, spanMs, W, H);
+        some.forEach(function (w, i) { lightTrailWord(w, when(i), false); });
         return;
       }
       function part(p) { p.vx = p.vy = 0; p.x = p.x || 0; p.y = p.y || 0; stage.parts.push(p); }
@@ -1169,39 +1437,55 @@
           var left = s.x < W / 2;
           part({ kind: "ponte-scia", age: -(land - fly), life: fly + 0.9, fly: fly, r: Math.max(10, s.h * 0.2),
             x0: left ? -40 : W + 40, y0: i % 2 ? H * 0.95 : H * 0.05,
-            cx: left ? W * 0.12 : W * 0.88, cy: s.y, tx: s.x, ty: s.y });
-          bridgeWord(s.el, land * 1000, false);
+            cx: left ? W * 0.12 : W * 0.88, cy: s.y, tx: s.x, ty: s.y, el: s.el });
+          lightTrailWord(s.el, land * 1000, false);
         });
       } else if (kind === "anello") {
         /* rings close in from the whole screen onto the longest word, then
            the light goes back out through the line */
         var key = words.reduce(function (a, b, i) { return b.length > words[a].length ? i : a; }, 0);
         key = Math.min(key, spots.length - 1);
-        var c = spots[key], fall = Math.min(1.6, Math.max(1, times[key].from / 1000 + 0.6));
-        for (var r = 0; r < 3; r++) part({ kind: "ponte-anello", age: -r * 0.18, life: fall, x: c.x, y: c.y, from: Math.max(W, H) * 0.75, to: c.w * 0.55 });
-        spots.forEach(function (s, i) { bridgeWord(s.el, (fall + 0.3) * 1000 + Math.abs(i - key) * 130, i === key); });
-        part({ kind: "ponte-fiore", age: -(fall + 0.3), life: 1.7, x: c.x, y: c.y, from: c.w * 0.5, to: Math.max(W, H) * 0.7 });
+        /* the rings close in over the whole wait and land on the key
+           word as it is sung, however late in the line it sits: the
+           old 1.6 s cap highlighted a last-word key long before its
+           turn */
+        var c = spots[key], fall = Math.max(0.9, times[key].from / 1000);
+        for (var r = 0; r < 3; r++) part({ kind: "ponte-anello", age: -r * 0.18, life: fall, x: c.x, y: c.y, from: Math.max(W, H) * 0.75, to: c.w * 0.55, el: c.el });
+        spots.forEach(function (s, i) { lightTrailWord(s.el, fall * 1000 + Math.abs(i - key) * 130, i === key); });
+        part({ kind: "ponte-fiore", age: -fall, life: 1.7, x: c.x, y: c.y, from: c.w * 0.5, to: Math.max(W, H) * 0.7, el: c.el });
       } else {
-        /* a slanted blade of light crosses the scene and ignites each word */
+        /* Words ignite in sequence; no diagonal blade crosses the scene. */
         var dur = clamp(spanMs / 1000 * 0.45, 1.6, 3.2);
-        part({ kind: "ponte-fascio", age: -0.35, life: dur });
         spots.forEach(function (s) {
           var u = (s.x + (s.y - H / 2) * 0.35 + W * 0.25) / (W * 1.5);
-          bridgeWord(s.el, (0.35 + clamp(u, 0, 1) * dur - 0.2) * 1000, false);
+          lightTrailWord(s.el, (0.35 + clamp(u, 0, 1) * dur - 0.2) * 1000, false);
         });
       }
     }
-    function bridgeDraw(ctx, p, W, H) {
+    function lightTrailDraw(ctx, p, W, H) {
       var u = clamp(p.age / p.life, 0, 1);
-      var k0 = p.kill ? clamp(1 - (p.age - p.killAge) / p.kill, 0, 1) : 1;
+      var k0 = p.kill ? smooth(clamp(1 - (p.age - p.killAge) / p.kill, 0, 1)) : 1; /* zero-slope dissolve at both ends */
       if (p.draw) { p.draw(ctx, p, W, H, k0); return; }
+      if (p.el && p.el.isConnected) {
+        /* One rect read per element per frame, shared by every trail
+           particle on that word instead of forcing layout repeatedly. */
+        if (p.el._liveFrame !== stage.lastTs) {
+          p.el._liveFrame = stage.lastTs;
+          var liveBase = $("stageFx").getBoundingClientRect(), liveRect = p.el.getBoundingClientRect();
+          p.el._liveX = liveRect.left - liveBase.left + liveRect.width / 2;
+          p.el._liveY = liveRect.top - liveBase.top + liveRect.height / 2;
+        }
+        var liveX = p.el._liveX, liveY = p.el._liveY;
+        if (p.kind === "ponte-scia") { p.tx = liveX; p.ty = liveY; p.cy = liveY; }
+        else { p.x = liveX; p.y = liveY; }
+      }
       if (p.kind === "ponte-scia") {
         var q = clamp(p.age / p.fly, 0, 1), sprite = glowSprite();
         if (q >= 1) {
           /* landed: the light spreads under the word and dies down */
           if (!p.hit) { p.hit = true; scenes.kickGoal = Math.min(1, scenes.kickGoal + 0.35); }
-          var a = (p.age - p.fly) / (p.life - p.fly), rr = p.r * (3 + a * 5);
-          ctx.globalAlpha = k0 * 0.6 * (1 - a) * (1 - a);
+          var a = (p.age - p.fly) / (p.life - p.fly), rr = p.r * (1.6 + a * 6.4);
+          ctx.globalAlpha = k0 * 0.6 * smooth(clamp(a / 0.18, 0, 1)) * (1 - a) * (1 - a);
           ctx.drawImage(sprite, p.tx - rr * 1.6, p.ty - rr, rr * 3.2, rr * 2);
           return;
         }
@@ -1214,19 +1498,14 @@
           if (!k) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, p.r * 0.22, 0, 6.283); ctx.fill(); }
         }
       } else if (p.kind === "ponte-anello" || p.kind === "ponte-fiore") {
-        var out = p.kind === "ponte-fiore", g = out ? 1 - Math.pow(1 - u, 3) : u * u * (3 - 2 * u);
+        var out = p.kind === "ponte-fiore", g = smooth(u);
         var rad = p.from + (p.to - p.from) * g;
         if (!out && u > 0.9) scenes.kickGoal = 1;
         ctx.strokeStyle = S.accent; ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(1, rad), Math.max(1, rad * 0.55), 0, 0, 6.283);
-        ctx.globalAlpha = k0 * (out ? (1 - u) : Math.sin(Math.PI * u)) * 0.16; ctx.lineWidth = 22; ctx.stroke();
+        ctx.globalAlpha = k0 * (out ? smooth(clamp(u / 0.15, 0, 1)) * smooth(clamp((1 - u) / 0.25, 0, 1)) : Math.pow(Math.sin(Math.PI * u), 2)) * 0.16; ctx.lineWidth = 22; ctx.stroke();
         ctx.globalAlpha *= 3.5; ctx.lineWidth = 2; ctx.stroke();
       } else {
-        var cx = -W * 0.25 + u * W * 1.5, bw = W * 0.16, lean = H * 0.175;
-        var grad = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
-        grad.addColorStop(0, S.accent + "00"); grad.addColorStop(0.5, S.accent); grad.addColorStop(1, S.accent + "00");
-        ctx.globalAlpha = k0 * Math.sin(Math.PI * u) * 0.34; ctx.fillStyle = grad;
-        ctx.save(); ctx.transform(1, 0, -0.35, 1, lean, 0); ctx.fillRect(cx - bw, 0, bw * 2, H); ctx.restore();
-        scenes.kickGoal = Math.max(scenes.kickGoal, Math.sin(Math.PI * u) * 0.7);
+        return; /* removed diagonal light band */
       }
     }
 

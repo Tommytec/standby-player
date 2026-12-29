@@ -12,9 +12,15 @@
     function fetchLyricsFor(track) {
       /* track: {uri, name, artists, albumName, durationMs, isEpisode} */
       if (!track || !track.uri) return Promise.resolve(null);
-      if (lyricsCache.has(track.uri)) return Promise.resolve(lyricsCache.get(track.uri));
+      if (lyricsCache.has(track.uri)) {
+        var cachedLyrics = lyricsCache.get(track.uri);
+        if (!cachedLyrics.missing || Date.now() - (cachedLyrics.cachedAt || 0) < 600000)
+          return Promise.resolve(cachedLyrics);
+        lyricsCache.delete(track.uri); /* a miss may be filled later */
+      }
+      if (lyricsInFlight.has(track.uri)) return lyricsInFlight.get(track.uri);
       if (track.isEpisode || !track.artists.length || !track.name) {
-        var miss = { lines: [], instrumental: false, missing: true };
+        var miss = { lines: [], instrumental: false, missing: true, cachedAt: Date.now() };
         lyricsCache.set(track.uri, miss);
         return Promise.resolve(miss);
       }
@@ -23,9 +29,10 @@
         track_name: track.name
       });
       if (track.durationMs) params.set("duration", String(Math.round(track.durationMs / 1000)));
+      if (track.albumName) params.set("album_name", track.albumName);
       var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       var timeout = controller ? setTimeout(function () { controller.abort(); }, 8000) : 0;
-      return fetch("https://lrclib.net/api/get?" + params.toString(), {
+      var request = fetch("https://lrclib.net/api/get?" + params.toString(), {
         signal: controller ? controller.signal : undefined
       }).then(function (res) {
         clearTimeout(timeout);
@@ -43,18 +50,26 @@
           var plain = data.plainLyrics.split("\n").map(function (text) { return { t: null, text: text }; });
           result = { lines: plain, instrumental: false };
         } else result = { lines: [], instrumental: false, missing: true };
+        result.cachedAt = Date.now();
         lyricsCache.set(track.uri, result);
+        while (lyricsCache.size > 80) lyricsCache.delete(lyricsCache.keys().next().value);
         return result;
       }).catch(function () {
         clearTimeout(timeout);
         return null; /* transient: caller may retry, nothing cached */
+      }).then(function (result) {
+        lyricsInFlight.delete(track.uri);
+        return result;
       });
+      lyricsInFlight.set(track.uri, request);
+      return request;
     }
     function loadLyricsForCurrent(state) {
       var uri = state.trackUri;
       if (lyricsCache.has(uri)) {
         var cached = lyricsCache.get(uri);
         S.lyrics = { trackUri: uri, status: "ready", lines: cached.lines, instrumental: cached.instrumental };
+        if (typeof mindPrepareSoon === "function") mindPrepareSoon();
         renderLyrics(true);
         return;
       }
@@ -79,21 +94,29 @@
             return;
           }
           S.lyrics = { trackUri: uri, status: "ready", lines: result.lines, instrumental: result.instrumental };
+          if (typeof mindPrepareSoon === "function") mindPrepareSoon();
           renderLyrics(true);
         });
       };
       attempt(2);
     }
     function currentLyricIndex(progressMs) {
-      var lines = S.lyrics.lines, index = -1;
-      for (var i = 0; i < lines.length; i++) {
-        if (lines[i].t != null && lines[i].t * 1000 <= progressMs) index = i;
-        else if (lines[i].t != null) break;
+      var lines = S.lyrics.lines;
+      if (!lines.length || lines[0].t == null) return -1;
+      /* Synced LRC lines are sorted at parse time: binary search keeps the
+         per-frame lookup inexpensive even on long lyric files. */
+      var low = 0, high = lines.length - 1, index = -1;
+      while (low <= high) {
+        var mid = (low + high) >> 1;
+        var at = lines[mid].t;
+        if (at == null) { high = mid - 1; continue; }
+        if (at * 1000 <= progressMs) { index = mid; low = mid + 1; }
+        else high = mid - 1;
       }
       return index;
     }
-    function lineProgressRatio(progressMs) {
-      var index = currentLyricIndex(progressMs);
+    function lineProgressRatio(progressMs, knownIndex) {
+      var index = knownIndex == null ? currentLyricIndex(progressMs) : knownIndex;
       if (index < 0) return 0;
       var line = S.lyrics.lines[index];
       var start = line.t;
@@ -113,21 +136,28 @@
     function buildKaraokeSpans(container, text) {
       container.textContent = "";
       var spans = [], offset = 0;
-      text.split(/(\s+)/).forEach(function (token) {
-        var start = offset;
+      /* Build off-tree and insert once: the finished DOM is identical,
+         without a live-tree mutation for every word. */
+      var fragment = document.createDocumentFragment();
+      var tokens = text.split(/(\s+)/);
+      for (var ti = 0; ti < tokens.length; ti++) {
+        var token = tokens[ti], start = offset;
         offset += token.length;
         if (!token.trim()) {
-          container.appendChild(document.createTextNode(token));
-          return;
+          fragment.appendChild(document.createTextNode(token));
+          continue;
         }
         var span = document.createElement("span");
         span.className = "w";
         span.textContent = token;
         span.dataset.start = start;
         span.dataset.len = token.length;
-        container.appendChild(span);
+        span._s = start;
+        span._l = token.length;
+        fragment.appendChild(span);
         spans.push(span);
-      });
+      }
+      container.appendChild(fragment);
       return spans;
     }
     /* Word fill as a soft wipe inside each word: --p is the position of
@@ -163,8 +193,7 @@
     /* ---------------- cover, backdrop, accent ---------------- */
     function crossfadeLayers(container, url, className, alt) {
       if (!url) return;
-      var layers = Array.prototype.slice.call(container.children);
-      var top = layers[layers.length - 1];
+      var top = container.lastElementChild;
       if (top && top.dataset.url === url) return;
       var isBg = className === "bg-layer";
       var img = document.createElement("img");
@@ -222,12 +251,13 @@
       cancelAnimationFrame(accentRaf);
       var from = /^#[0-9a-f]{6}$/i.test(S.accent) ? S.accent : to, t0 = 0;
       var last = 0;
-      var channel = function (hex, i) { return parseInt(hex.substr(1 + i * 2, 2), 16); };
+      var fromRgb = [0, 1, 2].map(function (i) { return parseInt(from.substr(1 + i * 2, 2), 16); });
+      var toRgb = [0, 1, 2].map(function (i) { return parseInt(to.substr(1 + i * 2, 2), 16); });
       var step = function (now) {
         t0 = t0 || now;
         var u = Math.min(1, (now - t0) / 1300), e = u * u * (3 - 2 * u), out = "#";
         for (var i = 0; i < 3; i++)
-          out += Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * e).toString(16).padStart(2, "0");
+          out += Math.round(fromRgb[i] + (toRgb[i] - fromRgb[i]) * e).toString(16).padStart(2, "0");
         /* ~12 aggiornamenti al secondo: le cache legate al colore non si rigenerano a ogni frame */
         if (u >= 1 || now - last > 80) { S.accent = out; last = now; }
         if (u < 1) accentRaf = requestAnimationFrame(step);
@@ -268,17 +298,23 @@
       };
       img.src = url;
     }
+    var preloadedImages = new Map();
     function preloadImage(url) {
-      if (!url) return;
+      if (!url || preloadedImages.has(url)) return;
       var img = new Image();
       img.src = url;
+      preloadedImages.set(url, img);
+      /* Keep the decoded covers warm, bounded so a long session cannot
+         accumulate every cover it has ever queued. */
+      if (preloadedImages.size > 12) preloadedImages.delete(preloadedImages.keys().next().value);
     }
 
     /* ---------------- track transition ---------------- */
-    var transitionTimer = 0;
+    var transitionTimer = 0, slideEls = null;
     function runTrackTransition(dir) {
       if (document.documentElement.classList.contains("vt-run")) return;
-      document.querySelectorAll("[data-slide]").forEach(function (el) {
+      if (!slideEls) slideEls = document.querySelectorAll("[data-slide]");
+      slideEls.forEach(function (el) {
         var parts = (el.dataset.slide || "0,40").split(",");
         el.classList.remove("anim-slide-in");
         el.style.animationDelay = parts[0] + "ms";
@@ -286,12 +322,12 @@
         el.style.setProperty("--slide-dist", parts[1] + "px");
       });
       void appEl.offsetWidth;
-      document.querySelectorAll("[data-slide]").forEach(function (el) {
+      slideEls.forEach(function (el) {
         el.classList.add("anim-slide-in");
       });
       clearTimeout(transitionTimer);
       transitionTimer = setTimeout(function () {
-        document.querySelectorAll("[data-slide]").forEach(function (el) {
+        slideEls.forEach(function (el) {
           el.classList.remove("anim-slide-in");
           el.style.animationDelay = "";
         });

@@ -25,10 +25,57 @@
       }
     })();
     </script>
-    <link rel="stylesheet" href="css/01-base-layout.css?v=20261227-28" />
-    <link rel="stylesheet" href="css/02-design-materials.css?v=20261227-28" />
-    <link rel="stylesheet" href="css/03-stage.css?v=20261227-28" />
-    <link rel="stylesheet" href="css/04-stage-plus.css?v=20261227-28" />
+    <script id="standby-device-profile">
+    (() => {
+      const root = document.documentElement;
+      const ua = navigator.userAgent || "";
+      const coarse = () => matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
+      const tvUA = /SmartTV|SMART-TV|HbbTV|Tizen|Web0S|webOS|NetCast|BRAVIA|AFT[A-Z0-9]+|Android TV|GoogleTV|AppleTV|Fire TV/i.test(ua);
+      const phoneUA = /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile Safari/i.test(ua);
+      const tabletUA = /iPad|Tablet|PlayBook|Silk/i.test(ua);
+      let raf = 0;
+      function applyProfile() {
+        raf = 0;
+        const width = window.innerWidth || screen.width || 0;
+        const screenWidth = screen.width || width;
+        const screenShortSide = Math.min(screenWidth, screen.height || screenWidth);
+        const touch = coarse();
+        const target = root.dataset.hatchTarget;
+        let device = "desktop";
+        if (target === "tv" || tvUA || (Math.min(screenWidth, screen.height || screenWidth) >= 900 && !touch && matchMedia("(hover: none)").matches)) {
+          device = "tv";
+        } else if (touch && (width <= 680 || screenShortSide <= 540 || (phoneUA && screenWidth <= 900))) {
+          device = "phone";
+        } else if (tabletUA || (touch && width <= 1180)) {
+          device = "tablet";
+        }
+        const orientation = matchMedia("(orientation: portrait)").matches ? "portrait" : "landscape";
+        const inputMode = touch ? "touch" : "pointer";
+        const changed = root.dataset.device !== device || root.dataset.orientation !== orientation || root.dataset.inputMode !== inputMode;
+        root.dataset.device = device;
+        root.dataset.orientation = orientation;
+        root.dataset.inputMode = inputMode;
+        const viewportHeight = window.visualViewport && window.visualViewport.height
+          ? window.visualViewport.height : window.innerHeight;
+        if (viewportHeight > 0) root.style.setProperty("--app-height", Math.round(viewportHeight) + "px");
+        if (changed) window.dispatchEvent(new CustomEvent("hatch-device-profile-change", {
+          detail: { device, orientation, inputMode, width, height: viewportHeight }
+        }));
+      }
+      function scheduleProfile() {
+        if (!raf) raf = requestAnimationFrame(applyProfile);
+      }
+      applyProfile();
+      window.addEventListener("resize", scheduleProfile, { passive: true });
+      window.addEventListener("orientationchange", scheduleProfile, { passive: true });
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleProfile, { passive: true });
+    })();
+    </script>
+    <link rel="stylesheet" href="css/01-base-layout.css?v=20261229-30" />
+    <link rel="stylesheet" href="css/02-design-materials.css?v=20261229-30" />
+    <link rel="stylesheet" href="css/03-stage.css?v=20261229-30" />
+    <link rel="stylesheet" href="css/04-stage-plus.css?v=20261229-30" />
+    <link rel="stylesheet" href="css/05-device-responsive.css?v=20261229-30" />
   </head>
   <body>
     <div id="app" class="layout-duo clock-on paused">
@@ -76,80 +123,105 @@
           </div>
 
           <div id="settings" class="anim-rise-in hidden" style="display:none !important" role="dialog" aria-label="Impostazioni">
-<div class="set-tabs" role="tablist"><button type="button" class="pressable" data-nav role="tab" data-tab="aspetto" aria-selected="true">Aspetto</button><button type="button" class="pressable" data-nav role="tab" data-tab="player" aria-selected="false">Player</button><button type="button" class="pressable" data-nav role="tab" data-tab="scena" aria-selected="false">Scena</button><button type="button" class="pressable" data-nav role="tab" data-tab="sync" aria-selected="false">Ritardo</button><button type="button" class="pressable" data-nav role="tab" data-tab="account" aria-selected="false">Account</button></div>
+<div class="set-tabs" role="tablist"><button type="button" class="pressable" data-nav role="tab" data-tab="aspetto" aria-selected="true">Aspetto</button><button type="button" class="pressable" data-nav role="tab" data-tab="sync" aria-selected="false">Delay</button><button type="button" class="pressable" data-nav role="tab" data-tab="player" aria-selected="false">Player</button><button type="button" class="pressable" data-nav role="tab" data-tab="scena" aria-selected="false">Scena</button><button type="button" class="pressable" data-nav role="tab" data-tab="account" aria-selected="false">Account</button></div>
 <div class="set-body">
 <div class="set-panel on" data-panel="aspetto" role="tabpanel">
-<section class="set-group"><h3>Sfondo del player, dei testi e dell'orologio</h3>
-<div id="skyModes" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-sky="off">Nessuno</button><button type="button" class="mini-btn pressable" data-nav data-sky="nastri">Nastri</button><button type="button" class="mini-btn pressable" data-nav data-sky="stelle">Cielo stellato</button><button type="button" class="mini-btn pressable" data-nav data-sky="bolle">Bolle di luce</button><button type="button" class="mini-btn pressable" data-nav data-sky="aurora">Aurora</button></div>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleBlur" aria-checked="true" aria-label="Colori dell'album sullo sfondo"><span class="set-text">Colori dell'album sullo sfondo</span><span class="switch" aria-hidden="true"></span></button>
+<section class="set-group"><h3>Sfondo fuori dalla Scena</h3>
+<p class="settings-note">Scegli la decorazione animata dietro Player, Testi e Orologio. “Nessuno” lascia solo lo sfondo principale.</p>
+<div id="skyModes" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-sky="off">Nessuno</button><button type="button" class="mini-btn pressable" data-nav data-sky="nastri">Nastri di luce</button><button type="button" class="mini-btn pressable" data-nav data-sky="stelle">Cielo stellato</button><button type="button" class="mini-btn pressable" data-nav data-sky="bolle">Bolle di luce</button><button type="button" class="mini-btn pressable" data-nav data-sky="aurora">Aurora</button></div>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleBlur" aria-checked="true" aria-label="Usa i colori della copertina sullo sfondo"><span class="set-text">Colori della copertina sullo sfondo<small>Se attivo, lo sfondo sfocato segue i colori dell’album; se spento resta neutro.</small></span><span class="switch" aria-hidden="true"></span></button>
 </section>
-<section class="set-group"><h3>Schermo</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleClock" aria-checked="true" aria-label="Orologio nel player e nei testi"><span class="set-text">Orologio nel player e nei testi</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageBlink" aria-checked="true" aria-label="Lampeggi morbidi"><span class="set-text">Lampeggi morbidi<small>Due punti dell'orologio, parola chiave, bordi nel ritornello</small></span><span class="switch" aria-hidden="true"></span></button>
-</section>
-</div>
-<div class="set-panel" data-panel="player" role="tabpanel">
-<section class="set-group"><h3>Testi</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="togglePlayerLyrics" aria-checked="true" aria-label="Testo nel player"><span class="set-text">Testo nel player</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleLyricsMinimal" aria-checked="false" aria-label="Schermata Testi senza comandi"><span class="set-text">Schermata Testi senza comandi<small>Restano solo titolo e artista</small></span><span class="switch" aria-hidden="true"></span></button>
-</section>
-<section class="set-group"><h3>Copertina</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleCoverAuto" aria-checked="false" aria-label="Copertina in movimento"><span class="set-text">Copertina in movimento</span><span class="switch" aria-hidden="true"></span></button>
-<div class="set-slider"><div class="set-row"><label for="coverMotionIntensity">Intensità</label><span class="tnum set-val" id="coverMotionIntensityVal">50%</span></div>
-<input id="coverMotionIntensity" type="range" class="volume" data-nav aria-label="Intensità" min="10" max="100" step="5" value="50" />
-<div class="set-row set-ends"><span>Delicata</span><span>Pronunciata</span></div></div>
-</section>
-<section class="set-group"><h3>Movimento ambientale <small style="font-weight:500;opacity:.55">· non agisce sulla Scena</small></h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleAmbient" aria-checked="false" aria-label="Oggetti in movimento"><span class="set-text">Oggetti in movimento</span><span class="switch" aria-hidden="true"></span></button>
-<div id="ambientModes" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="swap">Scambio</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="zoom">Focus</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="orbit">Parallasse</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="wave">Respiro</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="cascade">Regia</button></div>
-</section>
-</div>
-<div class="set-panel" data-panel="scena" role="tabpanel">
-<section class="set-group"><h3>Stile</h3>
-<div id="stageStyles" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-stage-style="auto">Auto</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="calma">Calma</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="concerto">Concerto</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="cinema">Cinema</button></div>
-<div class="set-slider"><div class="set-row"><label for="stageIntensity">Intensità</label><span class="tnum set-val" id="stageIntensityVal">60%</span></div>
-<input id="stageIntensity" type="range" class="volume" data-nav aria-label="Intensità" min="10" max="100" step="5" value="60" />
-<div class="set-row set-ends"><span>Delicata</span><span>Spettacolare</span></div></div>
-</section>
-<section class="set-group"><h3>Testo</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageRegie" aria-checked="true" aria-label="Nuove impaginazioni"><span class="set-text">Nuove impaginazioni<small>Parola gigante, karaoke, manifesto…</small></span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageChorus" aria-checked="true" aria-label="Motivo del ritornello"><span class="set-text">Motivo del ritornello<small>Il ritornello torna con lo stesso effetto</small></span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageEmoji" aria-checked="true" aria-label="Emoji ispirate al testo"><span class="set-text">Emoji ispirate al testo</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageNext" aria-checked="true" aria-label="Mostra la frase successiva"><span class="set-text">Mostra la frase successiva</span><span class="switch" aria-hidden="true"></span></button>
-</section>
-<section class="set-group"><h3>Sfondi e reazioni</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageWorlds" aria-checked="true" aria-label="Mondi animati"><span class="set-text">Mondi animati<small>Aurora, galassia, meduse, lanterne…</small></span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageReactive" aria-checked="true" aria-label="Reagisci al significato del testo"><span class="set-text">Reagisci al significato del testo</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageArc" aria-checked="true" aria-label="Arco emotivo della canzone"><span class="set-text">Arco emotivo della canzone</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageBeat" aria-checked="true" aria-label="Battito a tempo"><span class="set-text">Battito a tempo</span><span class="switch" aria-hidden="true"></span></button>
-</section>
-<section class="set-group"><h3>Comandi sullo schermo</h3>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageCover" aria-checked="false" aria-label="Copertina"><span class="set-text">Copertina</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageBar" aria-checked="false" aria-label="Barra di scorrimento"><span class="set-text">Barra di scorrimento</span><span class="switch" aria-hidden="true"></span></button>
-<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageControls" aria-checked="false" aria-label="Pulsanti di riproduzione"><span class="set-text">Pulsanti di riproduzione</span><span class="switch" aria-hidden="true"></span></button>
+<section class="set-group"><h3>Orologio e piccoli lampeggi</h3>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleClock" aria-checked="false" aria-label="Mostra l’orologio nel Player e nei Testi"><span class="set-text">Mostra l’orologio<small>Aggiunge ora e data nelle schermate Player e Testi.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageBlink" aria-checked="true" aria-label="Lampeggi morbidi"><span class="set-text">Lampeggi morbidi<small>Fa pulsare i due punti dell’orologio, la parola chiave e i bordi nel ritornello.</small></span><span class="switch" aria-hidden="true"></span></button>
 </section>
 </div>
 <div class="set-panel" data-panel="sync" role="tabpanel">
-<section class="set-group"><h3>Ritardo del testo</h3>
-<p class="settings-note">Regola finché le parole si accendono insieme alla voce.</p>
-<div class="sync-big tnum" id="syncOffsetVal">-1,4 s</div>
+<section class="set-group sync-card"><h3>Delay dei testi</h3>
+<p class="settings-note">Usala solo se le parole si accendono sempre troppo presto o troppo tardi. Il valore predefinito è <strong>0 s</strong>.</p>
+<div class="sync-big tnum" id="syncOffsetVal">0,0 s</div>
 <div class="sync-steps">
-<button type="button" class="pressable" data-nav data-sync-step="-500">−0,5</button>
-<button type="button" class="pressable" data-nav data-sync-step="-100">−0,1</button>
-<button type="button" class="pressable" data-nav data-sync-step="100">+0,1</button>
-<button type="button" class="pressable" data-nav data-sync-step="500">+0,5</button>
+<button type="button" class="pressable" data-nav data-sync-step="-500" aria-label="Ritarda i testi di mezzo secondo">−0,5</button>
+<button type="button" class="pressable" data-nav data-sync-step="-100" aria-label="Ritarda i testi di un decimo di secondo">−0,1</button>
+<button type="button" class="pressable" data-nav data-sync-step="100" aria-label="Anticipa i testi di un decimo di secondo">+0,1</button>
+<button type="button" class="pressable" data-nav data-sync-step="500" aria-label="Anticipa i testi di mezzo secondo">+0,5</button>
 </div>
-<div class="set-row set-ends"><span>Testo in anticipo? Premi −</span><span>In ritardo? Premi +</span></div>
-<input id="syncOffset" type="range" class="volume" data-nav aria-label="Correzione sincronizzazione in millisecondi" min="-10000" max="10000" step="100" value="-1400" />
-<div class="settings-actions"><button type="button" id="syncDefault" class="pressable" data-nav>Consigliato (−1,4 s)</button><button type="button" id="syncReset" class="pressable" data-nav>Azzera</button></div>
-<div class="settings-actions"><button type="button" id="syncBarOpen" class="pressable set-primary" data-nav>Regola mentre ascolti</button></div>
-<p class="settings-note">Con la tastiera: tasto , per −0,1 s e tasto . per +0,1 s, in qualsiasi schermata.</p>
+<div class="set-row set-ends sync-ends"><span><strong>Testo troppo presto?</strong><br>Premi − per ritardarlo</span><span><strong>Testo troppo tardi?</strong><br>Premi + per anticiparlo</span></div>
+<input id="syncOffset" type="range" class="volume" data-nav aria-label="Correzione sincronizzazione testi in millisecondi" min="-10000" max="10000" step="100" value="0" />
+<div class="set-row set-ends"><span>−10 s · testi più tardi</span><span>0 · predefinito</span><span>+10 s · testi prima</span></div>
+<div class="settings-actions">
+<button type="button" id="syncReset" class="pressable" data-nav>Riporta a 0 s</button>
+<button type="button" class="pressable set-primary sync-bar-open" data-nav>Regola mentre ascolti</button>
+</div>
+<p class="settings-note">“Regola mentre ascolti” chiude le impostazioni e lascia una barra comoda in basso. Da tastiera: <strong>,</strong> ritarda di 0,1 s, <strong>.</strong> anticipa di 0,1 s.</p>
+</section>
+</div>
+<div class="set-panel" data-panel="player" role="tabpanel">
+<section class="set-group sync-shortcut"><h3>Delay testi</h3>
+<p class="settings-note">Se le parole non coincidono con la voce, correggi qui senza cercare tra le altre impostazioni.</p>
+<div class="settings-actions"><button type="button" class="pressable set-primary sync-bar-open" data-nav>Regola mentre ascolti</button><button type="button" class="pressable sync-tab-open" data-nav>Apri Delay</button></div>
+</section>
+<section class="set-group"><h3>Frase nel Player</h3>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="togglePlayerLyrics" aria-checked="true" aria-label="Mostra la frase cantata nel Player"><span class="set-text">Mostra la frase cantata<small>Nel Player compaiono la riga attuale e la successiva sotto titolo e artista.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleLyricsMinimal" aria-checked="true" aria-label="Testi a tutto schermo senza comandi"><span class="set-text">Testi senza comandi<small>Nella schermata Testi nasconde riproduzione e volume; restano copertina, titolo e artista.</small></span><span class="switch" aria-hidden="true"></span></button>
+</section>
+<section class="set-group"><h3>Copertina</h3>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleCoverAuto" aria-checked="true" aria-label="Muovi lentamente la copertina"><span class="set-text">Muovi lentamente la copertina<small>La copertina oscilla e si inclina in modo continuo nelle schermate Player e Testi.</small></span><span class="switch" aria-hidden="true"></span></button>
+<div class="set-slider"><div class="set-row"><label for="coverMotionIntensity">Quanto si muove la copertina</label><span class="tnum set-val" id="coverMotionIntensityVal">100%</span></div>
+<p class="settings-note">Ha effetto quando il movimento della copertina è attivo.</p>
+<input id="coverMotionIntensity" type="range" class="volume" data-nav aria-label="Quanto si muove la copertina" min="10" max="100" step="5" value="100" />
+<div class="set-row set-ends"><span>Appena percettibile</span><span>Molto evidente</span></div>
+</div>
+</section>
+<section class="set-group"><h3>Movimento di tutta la schermata</h3>
+<p class="settings-note">Muove lentamente copertina, testi e comandi fuori dalla Scena. Non cambia gli effetti della Scena.</p>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleAmbient" aria-checked="false" aria-label="Muovi gli elementi della schermata"><span class="set-text">Muovi gli elementi<small>Attiva uno dei movimenti qui sotto in Player, Testi e Orologio.</small></span><span class="switch" aria-hidden="true"></span></button>
+<div id="ambientModes" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="swap">Scambio di posto</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="zoom">Fuoco alternato</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="orbit">Parallasse</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="wave">Respiro</button><button type="button" class="mini-btn pressable" data-nav data-ambient-mode="cascade">Movimento guidato</button></div>
+<p class="settings-note">Scambio di posto alterna le posizioni; Fuoco alternato ingrandisce a turno copertina e contenuto; Parallasse simula una camera che oscilla; Respiro allarga e restringe piano; Movimento guidato sposta gli elementi in sequenza.</p>
+</section>
+</div>
+<div class="set-panel" data-panel="scena" role="tabpanel">
+<section class="set-group sync-shortcut"><h3>Delay testi</h3>
+<p class="settings-note">Correggi subito se le parole della Scena arrivano prima o dopo la voce.</p>
+<div class="settings-actions"><button type="button" class="pressable set-primary sync-bar-open" data-nav>Regola mentre ascolti</button><button type="button" class="pressable sync-tab-open" data-nav>Apri Delay</button></div>
+</section>
+<section class="set-group"><h3>Carattere degli effetti</h3>
+<p class="settings-note">Scegli quali effetti di parole e sfondi possono comparire nella Scena.</p>
+<div id="stageStyles" class="set-chips"><button type="button" class="mini-btn pressable" data-nav data-stage-style="auto">Automatico</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="calma">Calmo</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="concerto">Concerto</button><button type="button" class="mini-btn pressable" data-nav data-stage-style="cinema">Cinema</button></div>
+<p class="settings-note">Automatico usa tutto; Calmo privilegia effetti morbidi; Concerto quelli più energici; Cinema aggiunge un taglio più cinematografico.</p>
+<div class="set-slider"><div class="set-row"><label for="stageIntensity">Forza degli effetti</label><span class="tnum set-val" id="stageIntensityVal">100%</span></div>
+<p class="settings-note">Aumenta o riduce quanto sono evidenti movimenti, bagliori e reazioni della Scena.</p>
+<input id="stageIntensity" type="range" class="volume" data-nav aria-label="Forza degli effetti della Scena" min="10" max="100" step="5" value="100" />
+<div class="set-row set-ends"><span>Delicata</span><span>Spettacolare</span></div>
+</div>
+</section>
+<section class="set-group"><h3>Come viene mostrata la frase</h3>
+<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageRegie" aria-checked="true" aria-label="Impaginazioni speciali della frase"><span class="set-text">Impaginazioni speciali<small>Ogni tanto la frase diventa parola gigante, karaoke, manifesto, arco o altre composizioni.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageChorus" aria-checked="true" aria-label="Ripeti lo stesso effetto nel ritornello"><span class="set-text">Stesso effetto nel ritornello<small>Quando una frase del ritornello ritorna, richiama l’effetto già usato per riconoscerla.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageEmoji" aria-checked="true" aria-label="Emoji legate al significato"><span class="set-text">Emoji legate al significato<small>Aggiunge emoji scelte in base alle parole e al senso della frase.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageNext" aria-checked="false" aria-label="Anteprima della frase successiva"><span class="set-text">Anteprima frase successiva<small>Mostra in piccolo la riga che sta per arrivare.</small></span><span class="switch" aria-hidden="true"></span></button>
+</section>
+<section class="set-group"><h3>Sfondi che reagiscono alla canzone</h3>
+<button type="button" class="toggle-row pressable" data-nav role="switch" data-key="stageWorlds" aria-checked="true" aria-label="Sfondi animati completi"><span class="set-text">Sfondi animati completi<small>Usa mondi come aurora, galassia, meduse e lanterne dietro le parole.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageReactive" aria-checked="true" aria-label="Scegli effetti in base al significato"><span class="set-text">Effetti in base al significato<small>Legge la frase e favorisce emoji, colori, scene ed effetti coerenti con ciò che dice.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageArc" aria-checked="true" aria-label="Intensità che segue l’andamento della canzone"><span class="set-text">Intensità lungo la canzone<small>La Scena diventa più o meno intensa seguendo l’andamento emotivo del brano.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageBeat" aria-checked="false" aria-label="Movimento a tempo stimato"><span class="set-text">Movimento a tempo<small>Stima il ritmo dai tempi delle frasi e fa pulsare alcuni effetti a tempo; non ascolta l’audio.</small></span><span class="switch" aria-hidden="true"></span></button>
+</section>
+<section class="set-group"><h3>Elementi sopra la Scena</h3>
+<p class="settings-note">Scegli cosa resta visibile mentre le parole occupano lo schermo.</p>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageCover" aria-checked="false" aria-label="Mostra la copertina nella Scena"><span class="set-text">Copertina<small>Mostra la copertina del brano sopra la Scena.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageBar" aria-checked="false" aria-label="Mostra la barra del brano nella Scena"><span class="set-text">Barra del brano<small>Mostra avanzamento e tempi della canzone.</small></span><span class="switch" aria-hidden="true"></span></button>
+<button type="button" class="toggle-row pressable" data-nav role="switch" id="toggleStageControls" aria-checked="false" aria-label="Mostra i pulsanti nella Scena"><span class="set-text">Pulsanti di riproduzione<small>Mostra precedente, play/pausa e successivo sopra la Scena.</small></span><span class="switch" aria-hidden="true"></span></button>
 </section>
 </div>
 <div class="set-panel" data-panel="account" role="tabpanel">
-<section class="set-group"><h3>Spotify</h3>
-<div class="settings-actions"><button type="button" id="changeClientBtn" class="pressable" data-nav>Cambia Client ID</button>
-<button type="button" id="disconnectBtn" class="pressable" data-nav>Disconnetti Spotify</button></div>
+<section class="set-group"><h3>Collegamento Spotify</h3>
+<p class="settings-note">Queste azioni riguardano solo il collegamento di questo browser a Spotify; non modificano playlist, brani o dispositivi.</p>
+<div class="settings-actions">
+<button type="button" id="changeClientBtn" class="pressable" data-nav>Usa un altro Client ID</button>
+<button type="button" id="disconnectBtn" class="pressable" data-nav>Scollega questo browser</button>
+</div>
+<p class="settings-note">“Usa un altro Client ID” riapre la configurazione. “Scollega questo browser” rimuove l’accesso salvato qui e richiede un nuovo login.</p>
 </section>
 </div>
 </div>
@@ -269,13 +341,15 @@
           </section>
 
           <section id="idleView">
-            <div>
-              <div class="clock-time tnum" data-clock-time>00:00</div>
-              <div class="clock-date" data-clock-date></div>
-            </div>
-            <div class="anim-rise-in" style="animation-delay:120ms">
-              <h2>Niente in riproduzione</h2>
-              <p class="idle-sub">Avvia Spotify su un dispositivo, oppure fai partire la riproduzione da qui.</p>
+            <div class="idle-intro">
+              <div class="idle-clock">
+                <div class="clock-time tnum" data-clock-time>00:00</div>
+                <div class="clock-date" data-clock-date></div>
+              </div>
+              <div class="idle-copy anim-rise-in" style="animation-delay:120ms">
+                <h2>Niente in riproduzione</h2>
+                <p class="idle-sub">Avvia Spotify su un dispositivo, oppure fai partire la riproduzione da qui.</p>
+              </div>
             </div>
             <div id="deviceButtons" class="anim-rise-in" style="animation-delay:220ms"></div>
           </section>
@@ -368,19 +442,20 @@
         </div>
       </div>
     </div>
-    <script src="js/01-settings-state.js?v=20261227-28"></script>
-    <script src="js/02-spotify.js?v=20261227-28"></script>
-    <script src="js/03-lyrics-cover.js?v=20261227-28"></script>
-    <script src="js/04-render-devices-lyrics.js?v=20261227-28"></script>
-    <script src="js/05-stage.js?v=20261227-28"></script>
-    <script src="js/06-phrase-reading-mind.js?v=20261227-28"></script>
-    <script src="js/07-stage-backgrounds.js?v=20261227-28"></script>
-    <script src="js/08-playback-commands.js?v=20261227-28"></script>
-    <script src="js/09-chrome-navigation-ui.js?v=20261227-28"></script>
-    <script src="js/12-scenes-detail.js?v=20261227-28"></script>
-    <script src="js/11-stage-plus.js?v=20261227-28"></script>
-    <script src="js/13-stage-flows.js?v=20261227-28"></script>
-    <script src="js/14-stage-extra.js?v=20261227-28"></script>
-    <script src="js/10-polish-ambient-boot.js?v=20261227-28"></script>
+    <script src="js/01-settings-state.js?v=20261229-30"></script>
+    <script src="js/02-spotify.js?v=20261229-30"></script>
+    <script src="js/03-lyrics-cover.js?v=20261229-30"></script>
+    <script src="js/04-render-devices-lyrics.js?v=20261229-30"></script>
+    <script src="js/05-stage.js?v=20261229-30"></script>
+    <script src="js/06-phrase-reading-mind.js?v=20261229-30"></script>
+    <script src="js/07-stage-backgrounds.js?v=20261229-30"></script>
+    <script src="js/08-playback-commands.js?v=20261229-30"></script>
+    <script src="js/09-chrome-navigation-ui.js?v=20261229-30"></script>
+    <script src="js/12-scenes-detail.js?v=20261229-30"></script>
+    <script src="js/11-stage-plus.js?v=20261229-30"></script>
+    <script src="js/13-stage-flows.js?v=20261229-30"></script>
+    <script src="js/14-stage-extra.js?v=20261229-30"></script>
+    <script src="js/15-rifiniture.js?v=20261229-30"></script>
+    <script src="js/10-polish-ambient-boot.js?v=20261229-30"></script>
   </body>
 </html>

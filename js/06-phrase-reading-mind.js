@@ -107,6 +107,10 @@
       ["(la )?luce in fondo|light at the end", "speranza", 5, "🏮"],
       ["fino alle stelle|to the stars|to the moon( and back)?", "spazio", 5, "🚀"],
       ["mi (chiami|scrivi)|call me|text me", "messaggi", 4, "📱"],
+      /* an ended or refused call covers the generic phone words:
+         the handset goes down, it does not answer */
+      ["(telefonata|chiamata|llamada|call) (interrotta|chiusa|finita|terminata|caduta|ended|dropped)|fine (della )?(chiamata|telefonata)|butt\\w+ giu|riagganc\\w*|riattacc\\w*|non rispond\\w*|hang\\w* up|hung up|dont answer|no contest\\w*", "messaggi", 9, "📵"],
+      ["rispond\\w* (al telefono|alla chiamata)|answer the (call|phone)|pick up the (phone|call)", "messaggi", 6, "📞"],
       ["(che |mi )?parl\\w+ (d|di) amore|talk\\w* (of|about) love|love songs?", "amore", 6, "💞"],
       ["occhi (di|del|color) mare", "mare", 4, "👀"],
       ["colpo di fulmine|love at first sight", "amore", 8, "💘"],
@@ -213,24 +217,62 @@
         setTimeout(next, 120);
       })();
     }
+    var mindPrepareJob = null;
+    function mindPrepareStart(lines) {
+      var lang = stageLineLanguage(lines.map(function (l) { return l.text || ""; }).join(" "));
+      mindSong = { lines: lines, lang: lang, parsed: new Array(lines.length), total: {}, top: null,
+        last: null, lastAt: -9, shown: 0, prepared: 0, ready: false };
+      return mindSong;
+    }
+    function mindPrepareChunk(song, budget) {
+      var end = Math.min(song.lines.length, song.prepared + budget);
+      for (var i = song.prepared; i < end; i++) {
+        var l = song.lines[i], p = l.text ? mindParse(l.text, song.lang) : null;
+        song.parsed[i] = p;
+        if (p) Object.keys(p.score).forEach(function (k) { song.total[k] = (song.total[k] || 0) + p.score[k]; });
+      }
+      song.prepared = end;
+      if (end >= song.lines.length) {
+        var top = Object.keys(song.total).sort(function (a, b) { return song.total[b] - song.total[a]; })[0] || null;
+        song.top = top && song.total[top] >= 4 ? top : null;
+        song.ready = true;
+        mindPrewarm(song.parsed);
+      }
+      return song.ready;
+    }
+    /* Parse the song in small idle slices while the cover/title intro is
+       on screen, instead of paying for every regex on the first lyric. */
+    function mindPrepareSoon() {
+      var lines = (S.lyrics && S.lyrics.lines) || [];
+      if (!lines.length || (mindSong.lines === lines && mindSong.ready)) return;
+      var song = mindSong.lines === lines ? mindSong : mindPrepareStart(lines);
+      if (mindPrepareJob && mindPrepareJob.song === song) return;
+      var job = mindPrepareJob = { song: song };
+      var step = function () {
+        if (mindPrepareJob !== job || mindSong !== song) return;
+        if (mindPrepareChunk(song, 10)) { mindPrepareJob = null; return; }
+        if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 120 });
+        else setTimeout(step, 16);
+      };
+      if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 120 });
+      else setTimeout(step, 0);
+    }
     function mindPrepare() {
       var lines = (S.lyrics && S.lyrics.lines) || [];
-      if (mindSong.lines === lines) return mindSong;
-      var total = {};
-      var lang = stageLineLanguage(lines.map(function (l) { return l.text || ""; }).join(" "));
-      var parsed = lines.map(function (l) {
-        var p = l.text ? mindParse(l.text, lang) : null;
-        if (p) Object.keys(p.score).forEach(function (k) { total[k] = (total[k] || 0) + p.score[k]; });
-        return p;
-      });
-      var top = Object.keys(total).sort(function (a, b) { return total[b] - total[a]; })[0] || null;
-      mindPrewarm(parsed);
-      mindSong = { lines: lines, lang: lang, parsed: parsed, top: top && total[top] >= 4 ? top : null, last: null, lastAt: -9, shown: 0 };
-      return mindSong;
+      var song = mindSong.lines === lines ? mindSong : mindPrepareStart(lines);
+      if (!song.ready) mindPrepareChunk(song, lines.length); /* seek/first line before idle finished */
+      return song;
     }
     /* La frase più il suo contesto: righe vicine e tema del brano. */
     function mindRead(text, index) {
-      var song = mindPrepare(), here = mindParse(text, song.lang);
+      var song = mindPrepare();
+      /* The current line was already parsed for the whole song: do not
+         run hundreds of regexes again in the transition frame. Clone the
+         small result because the caller may trim/replace its emoji map. */
+      var cachedHere = song.parsed[index];
+      var here = cachedHere && song.lines[index] && song.lines[index].text === text
+        ? { emo: Object.assign({}, cachedHere.emo), score: cachedHere.score, scene: cachedHere.scene, best: cachedHere.best }
+        : mindParse(text, song.lang);
       var total = {};
       Object.keys(here.score).forEach(function (k) {
         total[k] = here.score[k];

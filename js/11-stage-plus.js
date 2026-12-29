@@ -12,6 +12,8 @@
     function plusStill(key, w, h, paint) {
       var c = plusCache[key];
       if (!c || c.width !== w || c.height !== h) {
+        if (!c && Object.keys(plusCache).length >= 12)
+          delete plusCache[Object.keys(plusCache)[0]];
         c = plusCache[key] = document.createElement("canvas");
         c.width = w; c.height = h;
         paint(c.getContext("2d"));
@@ -27,12 +29,28 @@
       g.lineTo(w, h); g.fill();
     }
     function stars(c, w, h, t, n, seed, drift, size) {
+      /* alpha through globalAlpha: no colour string built per star */
+      var base = c.globalAlpha;
+      c.fillStyle = "rgb(230,238,255)";
       for (var i = 0; i < n; i++) {
         var tw = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * (0.6 + sr(i, seed + 1) * 1.8) + i), 2);
-        c.fillStyle = "rgba(230,238,255," + (tw * 0.75).toFixed(3) + ")";
+        c.globalAlpha = base * tw * 0.75;
         var r = 0.5 + sr(i, seed + 2) * size;
         c.fillRect(frac(sr(i, seed) + t * drift) * w, sr(i, seed + 3) * h, r, r);
       }
+      c.globalAlpha = base;
+    }
+    var plusGradCache = {};
+    var trailSprite = null;
+    function plusTrail() {
+      if (trailSprite) return trailSprite;
+      trailSprite = document.createElement("canvas");
+      trailSprite.width = 4; trailSprite.height = 128;
+      var g = trailSprite.getContext("2d");
+      var lg = g.createLinearGradient(0, 0, 0, 128);
+      lg.addColorStop(0, "rgba(200,220,255,0)"); lg.addColorStop(1, "rgba(200,220,255,1)");
+      g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
+      return trailSprite;
     }
     var PLUS_WORLDS = {
       boreale: function (c, w, h, t) {
@@ -134,9 +152,12 @@
         for (var k = 0; k < 34; k++) {
           var q = frac(sr(k, 5) + t * (0.02 + sr(k, 6) * 0.05)), dx = sr(k, 7) * w, ease = q + Math.sin(q * 38) * 0.008;
           var dy = ease * h * 1.15 - h * 0.08, rr = 2 + sr(k, 8) * 5, f = Math.min(1, q * 8, (1 - q) * 8);
-          var lg = c.createLinearGradient(0, dy - rr * 18, 0, dy);
-          lg.addColorStop(0, "rgba(200,220,255,0)"); lg.addColorStop(1, "rgba(200,220,255," + 0.28 * f + ")");
-          c.fillStyle = lg; c.fillRect(dx - rr * 0.3, dy - rr * 18, rr * 0.6, rr * 18);
+          /* the trail is one cached gradient sprite stretched to the
+             drop, alpha through globalAlpha: no gradient per drop */
+          var baseA = c.globalAlpha;
+          c.globalAlpha = baseA * 0.28 * f;
+          c.drawImage(plusTrail(), dx - rr * 0.3, dy - rr * 18, rr * 0.6, rr * 18);
+          c.globalAlpha = baseA;
           c.fillStyle = "rgba(210,230,255," + 0.45 * f + ")"; c.beginPath(); c.ellipse(dx, dy, rr * 0.8, rr, 0, 0, 6.283); c.fill();
           c.fillStyle = "rgba(255,255,255," + 0.8 * f + ")"; c.fillRect(dx - rr * 0.35, dy - rr * 0.45, rr * 0.35, rr * 0.35);
         }
@@ -223,8 +244,13 @@
         for (var k = 0; k < 5; k++) {
           var top = [], x, i;
           for (i = 0; i <= 40; i++) { x = i / 40; top.push(h * (0.18 + k * 0.16) + Math.sin(x * 4.2 + t * 0.3 + k * 1.4) * h * 0.11 + Math.sin(x * 9 - t * 0.21 + k) * h * 0.04); }
-          var g = c.createLinearGradient(0, 0, w, 0);
-          g.addColorStop(0, "rgba(" + cols[k] + ",0.02)"); g.addColorStop(0.5, "rgba(" + cols[k] + ",0.26)"); g.addColorStop(1, "rgba(" + cols[(k + 1) % 5] + ",0.04)");
+          var gKey = cols[k] + ">" + cols[(k + 1) % 5] + "|" + w;
+          var g = plusGradCache[gKey];
+          if (!g) {
+            if (Object.keys(plusGradCache).length > 32) plusGradCache = {};
+            g = plusGradCache[gKey] = c.createLinearGradient(0, 0, w, 0);
+            g.addColorStop(0, "rgba(" + cols[k] + ",0.02)"); g.addColorStop(0.5, "rgba(" + cols[k] + ",0.26)"); g.addColorStop(1, "rgba(" + cols[(k + 1) % 5] + ",0.04)");
+          }
           c.fillStyle = g; c.beginPath();
           for (i = 0; i <= 40; i++) c.lineTo(i / 40 * w, top[i]);
           for (i = 40; i >= 0; i--) c.lineTo(i / 40 * w, top[i] + h * (0.03 + 0.09 * Math.abs(Math.sin(i * 0.11 + t * 0.4 + k))));
@@ -401,7 +427,7 @@
         if (worldDeck[worldDeck.length - 1] === world.last) worldDeck.unshift(worldDeck.pop());
       }
       world.name = world.last = worldDeck.pop();
-      world.lines = 3 + Math.floor(Math.random() * 2);
+      world.lines = 3 + Math.floor(Math.random() * 2); /* reference cadence */
       world.age = 0;
       return world.name;
     }
@@ -411,7 +437,7 @@
        (own === false) no longer pins one picture on the whole song. */
     function plusScene(mind) {
       if (mind && mind.own && mind.scene) {
-        world.hold = 3; world.lines = 0; world.age = 0;
+        world.hold = 3; world.lines = 0; world.age = 0; /* reference cadence */
         return (world.name = mind.scene);
       }
       if (world.hold > 0) world.hold--;
@@ -436,6 +462,10 @@
     function plusPickFx(wanted) {
       var style = settings.stageStyle;
       var pool = style === "calma" ? FX_CALMA : style === "concerto" ? FX_CONCERTO : style === "cinema" ? FX_CINEMA : Object.keys(STAGE_FX);
+      /* Reference frequencies: 60% catalogue memory, a semantic wish
+         honoured one line in three. The 72% memory + 58% semantic
+         version made the newer-feeling effects return too often and
+         the familiar frequent ones too rarely. */
       var memory = Math.floor(pool.length * 0.6), recent = fxRecent.slice(-memory);
       function fresh(n) { return STAGE_FX[n] && pool.indexOf(n) >= 0 && recent.indexOf(n) < 0; }
       var name = null;
@@ -459,11 +489,13 @@
     /* two planes of slow dust in front of every scene, for depth */
     function plusDepth(c, w, h, t) {
       if (!scenes.layers.length) return;
-      sceneDrift(18, t, w, h, 0.022, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * 4, z * 4, "255,255,255", 0.32 * f); });
-      sceneDrift(5, t + 40, w, h, 0.04, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * h * 0.07, z * h * 0.07, "200,215,255", 0.1 * f); });
+      var depthA = 0;
+      for (var i = 0; i < scenes.layers.length; i++) depthA = Math.max(depthA, scenes.layers[i].a || 0);
+      if (depthA < 0.01) return;
+      sceneDrift(18, t, w, h, 0.022, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * 4, z * 4, "255,255,255", 0.32 * f * depthA); });
+      sceneDrift(5, t + 40, w, h, 0.04, true, function (i, x, y, z, f) { sceneGlow(c, x, y, z * h * 0.07, z * h * 0.07, "200,215,255", 0.1 * f * depthA); });
     }
 
-    /* ---------- regie: other ways of laying out a sung line ---------- */
     var REGIE = {
       gigante:     { min: 2, max: 9, span: 1800 },  /* one huge word at a time, flying through */
       karaoke:     { min: 2, max: 16, span: 1800 }, /* light fills the words as they are sung */
@@ -473,20 +505,28 @@
       prospettiva: { min: 4, max: 16, span: 2600 }, /* a tilted page gliding to the horizon */
       tunnel:      { min: 1, max: 7, span: 2200 }   /* echoes of the line zooming outwards */
     };
-    var regiaDeck = [], regiaCount = 0;
+    var regiaDeck = [], regiaCount = 0, regiaRecent = [], nextRegiaAt = 3;
+    var deepRegiaAt = -99; /* shared with fondo/colonna in 14: one deep-page family */
     function plusPickRegia(text, spanMs, withArt) {
       if (!settings.stageRegie || withArt || reducedMotionQuery.matches || /^[•\s]*$/.test(text)) return null;
       regiaCount++;
-      if (regiaCount % 4) return null; /* one line in four: the word effects keep the lead */
+      if (regiaCount < nextRegiaAt) return null; /* roughly one in four, never metronomic */
+      nextRegiaAt = regiaCount + 3 + Math.floor(Math.random() * 3);
       var style = settings.stageStyle;
       var allowed = style === "calma" ? ["karaoke", "arco", "prospettiva"]
         : style === "concerto" ? ["gigante", "manifesto", "tunnel", "fiume"]
         : style === "cinema" ? ["prospettiva", "karaoke", "fiume", "gigante"]
         : Object.keys(REGIE);
       var n = text.trim().split(/\s+/).length;
-      function fits(name) { var r = REGIE[name]; return allowed.indexOf(name) >= 0 && n >= r.min && n <= r.max && spanMs >= r.span && text.length < 90; }
-      if (!regiaDeck.some(fits)) regiaDeck = plusShuffle(Object.keys(REGIE)).concat(regiaDeck);
-      for (var i = regiaDeck.length - 1; i >= 0; i--) if (fits(regiaDeck[i])) return regiaDeck.splice(i, 1)[0];
+      function fits(name) { var r = REGIE[name]; return allowed.indexOf(name) >= 0 && n >= r.min && n <= r.max && spanMs >= r.span && text.length < 90 &&
+        regiaRecent.slice(-4).indexOf(name) < 0 && (name !== "prospettiva" || regiaCount - deepRegiaAt > 14); }
+      if (!regiaDeck.some(fits)) regiaDeck = plusShuffle(Object.keys(REGIE).filter(function (k) { return regiaDeck.indexOf(k) < 0; })).concat(regiaDeck);
+      for (var i = regiaDeck.length - 1; i >= 0; i--) if (fits(regiaDeck[i])) {
+        var picked = regiaDeck.splice(i, 1)[0];
+        regiaRecent.push(picked); if (regiaRecent.length > 12) regiaRecent.shift();
+        if (picked === "prospettiva") deepRegiaAt = regiaCount;
+        return picked;
+      }
       return null;
     }
     function el(cls, text) {
@@ -507,6 +547,7 @@
       return weights.map(function (v) { var o = { from: at / total * singing, dur: v / total * singing }; at += v; return o; });
     }
     var SOFT = "cubic-bezier(0.45, 0, 0.55, 1)", GLIDE = "cubic-bezier(0.16, 1, 0.3, 1)";
+
 
     function plusBuild(kind, text, spanMs, holder, mind) {
       var words = text.trim().split(/\s+/), times = plusTiming(words, spanMs);
@@ -539,20 +580,96 @@
 
       if (kind === "gigante") {
         addWords(line);
+        /* Contextual composition: the key word and the last word sit on the
+           optical centre; the others lean a little around it, more when the
+           line is energetic or a chorus, less for long words. Sizes vary
+           with importance, and the fit reserves room for each peak scale. */
+        var seed = 0; for (var ci = 0; ci < text.length; ci++) seed = (seed * 31 + text.charCodeAt(ci)) % 997;
+        var energy = clamp(words.length / Math.max(spanMs / 1000, 0.6) / 3.2, 0, 1);
+        var spread = (scenes.chorus ? 1.25 : 0.75 + energy * 0.5);
+        nodes.forEach(function (n, i) {
+          var last = i === nodes.length - 1, key = i === longest;
+          var peak = key ? 1.14 : last ? 1.11 : 0.98 + Math.min(0.1, words[i].length * 0.012);
+          n.dataset.peak = peak.toFixed(3);
+          n.style.zIndex = String(i + 1); /* later words cross above earlier ones */
+          /* Every sung word sits on the optical centre, key or not: the
+             old seeded offsets parked non-key words up to ~6vw/7vh away,
+             which read as the huge word stuck top-left. Variety stays in
+             peak scale and tilt, never in a displaced centre. */
+          n.style.left = "50%"; n.style.top = "50%";
+        });
         plusFit(line);
+        /* Oversized raster: glyphs built larger and scaled down, so the
+           peak and the flight out stay crisp instead of stretching.
+           Trimmed from 2.1/2.6: peak stack is ~1.58x, so 1.85/2.05
+           still supersamples while freeing bitmap budget for hero. */
+        var rasterK = coarsePointerQuery.matches ? 1.85 : 2.05;
+        nodes.forEach(function (n) {
+          n.style.fontSize = parseFloat(n.style.fontSize) * rasterK + "px";
+          n.style.transformOrigin = "50% 50%";
+          n.style.backfaceVisibility = "hidden";
+          /* Centre by negative margins measured on the inflated box, not
+             by the independent translate property: scale/rotate keyframes
+             plus a separate translate compose differently across TV
+             browsers, and that composition is what left words off-centre.
+             Margins are plain layout, identical everywhere. The padded
+             halo box is symmetric, so its centre is the glyph centre. */
+          n.style.translate = "none";
+        });
+        var inflatedSizes = nodes.map(function (n) { return [n.offsetWidth, n.offsetHeight]; });
+        nodes.forEach(function (n, ni) {
+          n.style.marginLeft = (-inflatedSizes[ni][0] / 2) + "px";
+          n.style.marginTop = (-inflatedSizes[ni][1] / 2) + "px";
+        });
         nodes.forEach(function (n, i) {
           var last = i === nodes.length - 1;
-          var from = Math.max(0, times[i].from - 140);
+          var peak = parseFloat(n.dataset.peak || "1.08") / rasterK;
+          var from = times[i].from; /* appears as it is sung, not before */
           var out = last ? spanMs : times[i + 1].from + 260;
           var dur = Math.max(420, out - from), inAt = Math.min(0.45, 280 / dur), outAt = Math.max(inAt + 0.05, 1 - 320 / dur);
-          var tilt = (i % 2 ? 3 : -3) + "deg";
-          var frames = [
-            { opacity: 0, scale: "0.45", rotate: tilt, filter: "blur(14px)", offset: 0, easing: GLIDE },
-            { opacity: 1, scale: "0.96", rotate: "0deg", filter: "blur(0px)", offset: inAt, easing: "linear" }];
-          if (last) frames.push({ opacity: 1, scale: "1.14", rotate: "0deg", filter: "blur(0px)", offset: 1 });
-          /* the flight out starts from the drift's own speed, then accelerates */
-          else frames.push({ opacity: 1, scale: "1.08", rotate: "0deg", filter: "blur(0px)", offset: outAt, easing: "cubic-bezier(0.5, 0.06, 0.9, 0.6)" },
-            { opacity: 0, scale: "2.3", rotate: "0deg", filter: "blur(12px)", offset: 1 });
+          var tilt = ((i % 2 ? 2.2 : -2.2) * (i === longest || last ? 0.35 : 1));
+          /* Dense smootherstep samples with linear joins: one continuous
+             velocity profile, no easing-segment kink at the turn. */
+          var frames = [], sampleMs = last ? 50 : 40;
+          for (var ms = 0; ms <= dur; ms += sampleMs) {
+            var u = ms / dur, scale, opacity, rotate, blur = 0, translate = "0vh 0vh";
+            if (last) {
+              var settleMs = Math.min(dur - 100, Math.max(520, dur * 0.34));
+              if (ms < settleMs) {
+                var a = smooth(ms / settleMs);
+                scale = (0.52 / rasterK) + (peak - 0.52 / rasterK) * a;
+                opacity = a; rotate = tilt * (1 - a); blur = 14 * (1 - a);
+              } else {
+                var age = ms - settleMs, phase = age / 2600 * Math.PI * 2, breath = Math.sin(phase);
+                var env = smooth(Math.min(1, age / 900));
+                scale = peak * (1 + env * 0.038 * breath);
+                opacity = 1; rotate = env * 0.9 * (Math.sin(phase - 1.2) + Math.sin(1.2));
+                translate = (env * 0.45 * (Math.cos(phase) - 1)).toFixed(3) + "vh " + (env * -1.6 * breath).toFixed(3) + "vh";
+              }
+            } else {
+              var inMs = Math.min(240, dur * 0.42), outMs = Math.max(inMs + 120, dur - Math.min(280, dur * 0.42));
+              if (ms < inMs) {
+                var a2 = smooth(ms / inMs);
+                scale = (0.52 / rasterK) + (peak - 0.52 / rasterK) * a2;
+                opacity = a2; rotate = tilt * (1 - a2); blur = 14 * (1 - a2);
+              } else if (ms < outMs) {
+                var holdU = (ms - inMs) / Math.max(1, outMs - inMs);
+                var holdPulse = Math.pow(Math.sin(holdU * Math.PI), 2);
+                scale = peak * (1 + 0.05 * holdPulse);
+                opacity = 1; rotate = tilt * 0.3 * holdPulse;
+              } else {
+                var a3 = smooth((ms - outMs) / Math.max(1, dur - outMs));
+                scale = peak + (1.42 / rasterK - peak) * a3;
+                opacity = 1 - a3; rotate = 0; blur = 12 * a3;
+              }
+            }
+            frames.push({ opacity: clamp(opacity, 0, 1), scale: scale.toFixed(4), rotate: rotate.toFixed(3) + "deg", translate: translate, filter: "blur(" + blur.toFixed(3) + "px)", offset: clamp(u, 0, 1) });
+          }
+          if (frames[frames.length - 1].offset < 1) {
+            var endFrame = Object.assign({}, frames[frames.length - 1], { offset: 1 });
+            if (!last) endFrame.opacity = 0;
+            frames.push(endFrame);
+          }
           play(n, frames, { duration: dur, delay: from, easing: "linear" });
         });
       } else if (kind === "karaoke") {
@@ -564,9 +681,9 @@
           play(n, [{ scale: "1" }, { scale: "1.09", offset: 0.4 }, { scale: "1" }], { duration: Math.max(500, times[i].dur * 1.5), delay: times[i].from, easing: SOFT });
         });
       } else if (kind === "manifesto") {
-        var rows = [], size = Math.max(1, Math.round(words.join(" ").length / Math.min(4, Math.ceil(words.length / 2)))), cur = [];
-        words.forEach(function (w) { cur.push(w); if (cur.join(" ").length >= size) { rows.push(cur.join(" ")); cur = []; } });
-        if (cur.length) rows.push(cur.join(" "));
+        var rows = [], rowStarts = [], size = Math.max(1, Math.round(words.join(" ").length / Math.min(4, Math.ceil(words.length / 2)))), cur = [], curStart = 0;
+        words.forEach(function (w, wi) { if (!cur.length) curStart = wi; cur.push(w); if (cur.join(" ").length >= size) { rows.push(cur.join(" ")); rowStarts.push(curStart); cur = []; } });
+        if (cur.length) { rows.push(cur.join(" ")); rowStarts.push(curStart); }
         rows.forEach(function (r, i) {
           var row = el("pl-row" + (i % 3 === 1 ? " pl-fill" : i % 3 === 2 ? " pl-line" : ""), r);
           line.appendChild(row); nodes.push(row);
@@ -575,8 +692,12 @@
         var step = Math.min(420, spanMs * 0.4 / rows.length);
         nodes.forEach(function (n, i) {
           var side = i % 2 ? 1 : -1;
-          play(n, [{ opacity: 0, translate: side * 60 + "% 0", filter: "blur(10px)" }, { opacity: 1, translate: "0% 0", filter: "blur(0px)" }],
+          play(n, [{ opacity: 0, translate: side * 20 + "% 0", filter: "blur(10px)" }, { opacity: 1, translate: "0% 0", filter: "blur(0px)" }],
             { duration: 1000, delay: i * step, easing: GLIDE });
+          /* Reference drift: constant linear velocity. SOFT easing
+             stopped at both ends and peaked mid-line, still moving
+             when the poster was replaced. No colour animation: its
+             backwards fill overrode the accent row until onset. */
           play(n, [{ transform: "translateX(" + (-side * 1.6) + "%) scale(0.97)" }, { transform: "translateX(" + (side * 1.6) + "%) scale(1.03)" }],
             { duration: spanMs + 1400, easing: "linear" });
         });
@@ -591,6 +712,8 @@
           river.appendChild(track); line.appendChild(river);
           play(river, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, delay: r * 120, easing: SOFT });
           /* two identical halves: the loop has no seam */
+          /* Constant river drift: linear is intentional, easing would
+             make the seamless loop pulse and jump at the restart. */
           play(track, r % 2 ? [{ translate: "-50% 0" }, { translate: "0% 0" }] : [{ translate: "0% 0" }, { translate: "-50% 0" }],
             { duration: 16000 + r * 3500, iterations: Infinity, easing: "linear" });
         }
@@ -606,33 +729,90 @@
         });
         plusFit(line);
         rise(Math.min(180, spanMs * 0.35 / words.length));
-        play(box, [{ rotate: "-2.2deg" }, { rotate: "2.2deg" }], { duration: 3600, iterations: Infinity, direction: "alternate", easing: SOFT });
+        var arcFrames = [], arcWordFrames = [];
+        for (var af = 0; af <= 72; af++) {
+          var aa = af / 72 * Math.PI * 2;
+          arcFrames.push({ rotate: (2.2 * Math.sin(aa)).toFixed(3) + "deg", offset: af / 72 });
+          arcWordFrames.push({ transform: "translateY(" + (-0.06 + 0.06 * Math.cos(aa)).toFixed(4) + "em)", offset: af / 72 });
+        }
+        play(box, arcFrames, { duration: 7200, iterations: Infinity, easing: "linear" });
         nodes.forEach(function (n, i) {
-          play(n, [{ transform: "translateY(0em)" }, { transform: "translateY(-0.12em)" }],
-            { duration: 1300, delay: i * 190, iterations: Infinity, direction: "alternate", easing: SOFT });
+          play(n, arcWordFrames,
+            { duration: 2600, delay: i * 190, iterations: Infinity, easing: "linear" });
         });
       } else if (kind === "prospettiva") {
+        /* Reference page: the whole phrase glides as one tilted page,
+           fitted inside the frame. No protagonist word centred alone,
+           no oversized page extending past the left edge. */
         var page = el("pl-page"); line.appendChild(page);
         addWords(page);
         plusFit(line);
-        play(page, [{ transform: "rotateX(34deg) translateY(16%) scale(1.06)" }, { transform: "rotateX(34deg) translateY(-14%) scale(0.92)" }],
-          { duration: spanMs + 1500, easing: "linear" });
+        /* Moderate oversampled page raster, inflated synchronously in
+           build before first paint: container, gaps and font scale by k
+           together (same wrap/composition), frame scale divides by k.
+           Area cap makes it skip itself on very large screens. */
+        var pageK = 1, pw = page.offsetWidth, ph = page.offsetHeight;
+        var pageFont = parseFloat(getComputedStyle(line).fontSize) || 0;
+        if (pw && ph && pageFont) {
+          var coarseP = coarsePointerQuery.matches;
+          pageK = Math.min(coarseP ? 1.35 : 1.5,
+            Math.sqrt((coarseP ? 2000000 : 3200000) / Math.max(1, pw * ph)) /
+              Math.min(window.devicePixelRatio || 1, 2));
+          if (pageK >= 1.2) {
+            page.style.width = (pw * pageK).toFixed(1) + "px";
+            page.style.maxWidth = "none"; page.style.flex = "0 0 auto";
+            line.style.fontSize = (pageFont * pageK).toFixed(2) + "px";
+          } else pageK = 1;
+        }
+        var pageFrames = [], pageMs = spanMs + 1500;
+        for (var pf = 0; pf <= 192; pf++) {
+          var pu = pf / 192, pe = pu * pu * pu * (pu * (pu * 6 - 15) + 10);
+          var breath = Math.sin(pu * Math.PI * 2) * 0.012 * Math.sin(Math.PI * pu);
+          pageFrames.push({ transform: "rotateX(" + (34 - 21 * pe).toFixed(3) + "deg) rotateY(" +
+            (Math.sin(pu * Math.PI * 2) * 3.2 * Math.sin(Math.PI * pu)).toFixed(3) + "deg) translateY(" +
+            (16 - 27 * pe).toFixed(3) + "%) scale(" + ((1.06 - 0.1 * pe + breath) / pageK).toFixed(5) + ")", offset: pu });
+        }
+        play(page, pageFrames, { duration: pageMs, easing: "linear" });
+        var settleMs = Math.max(900, Math.min(pageMs - 500, times[times.length - 1].from + 700));
         nodes.forEach(function (n, i) {
           play(n, [{ opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)" }], { duration: 700, delay: times[i].from * 0.7, easing: SOFT });
+          if (i < nodes.length - 1)
+            play(n, [{ opacity: 1, filter: "blur(0px)" }, { opacity: 0.42, filter: "blur(1.5px)" }],
+              { duration: 1100, delay: settleMs, easing: SOFT, fill: "forwards" });
+          else
+            play(n, [{ scale: "1" }, { scale: "1.045" }, { scale: "1" }],
+              { duration: 2600, delay: settleMs, iterations: Infinity, easing: "ease-in-out", composite: "add" });
         });
       } else if (kind === "tunnel") {
         for (var e = 0; e < 4; e++) {
           var echo = el("pl-echo", text); echo.setAttribute("aria-hidden", "true");
           line.appendChild(echo);
-          play(echo, [{ scale: "1", opacity: 0 }, { scale: "1.25", opacity: 0.55, offset: 0.2 }, { scale: "2.6", opacity: 0 }],
-            { duration: 3200, delay: 500 + e * 800, iterations: Infinity, easing: "linear", fill: "backwards" });
+          /* Sampled perspective zoom: slow near the face, faster as the
+             echo passes the camera, opacity zero at both loop ends so
+             the seam is invisible and velocity never reads constant. */
+          var echoFrames = [];
+          for (var ef = 0; ef <= 64; ef++) {
+            var eu = ef / 64;
+            echoFrames.push({ scale: Math.exp(eu * Math.log(2.6)).toFixed(5),
+              opacity: (0.52 * Math.pow(Math.sin(Math.PI * eu), 1.5)).toFixed(4), offset: eu });
+          }
+          play(echo, echoFrames, { duration: 3200, delay: 500 + e * 800, iterations: Infinity, easing: "linear", fill: "backwards" });
         }
         var face = el("pl-front"); line.appendChild(face);
         addWords(face);
         plusFit(line);
         rise(Math.min(150, spanMs * 0.3 / words.length));
-        play(face, [{ scale: "0.94" }, { scale: "1.07" }], { duration: spanMs + 800, easing: "linear" });
+        var faceFrames = [];
+        for (var ff = 0; ff <= 60; ff++) {
+          var fu = ff / 60, fv = fu * fu * fu * (fu * (fu * 6 - 15) + 10);
+          faceFrames.push({ scale: (0.94 + 0.13 * fv).toFixed(5), offset: fu });
+        }
+        play(face, faceFrames, { duration: spanMs + 800, easing: "linear" });
       }
+      if (kind !== "manifesto" && nodes[longest])
+        hotArrival(nodes[longest], times[longest].from, line,
+          kind === "gigante" || kind === "karaoke" ? { scale: 1, halo: kind === "karaoke" }
+          : kind === "prospettiva" ? { scale: 1.03, halo: false } : {});
       if (settings.stageBlink) {
         var hot = line.querySelector(".pl-hot");
         /* a slow pulse, about one per second: visible but never a strobe */
@@ -647,48 +827,167 @@
       var holder = $("stageText"), kind = line.dataset.regia;
       var W = line.clientWidth, H = line.clientHeight;
       if (!W || !H) return;
-      if (kind === "gigante") {
-        line.querySelectorAll(".pl-w").forEach(function (n) {
-          n.style.fontSize = "100px";
-          n.style.fontSize = Math.min(100 * W * 0.92 / n.offsetWidth, H * 0.56) + "px";
+      /* Real content box (emoji included: it lives inside the word).
+         Offsets ignore animations, so this is the resting composition. */
+      var fitNodes = Array.from(line.querySelectorAll(".pl-w"));
+      var arcBoxEl = line.querySelector(".pl-arc");
+      function contentBox(selector) {
+        var nodes = selector === ".pl-w" ? fitNodes : Array.from(line.querySelectorAll(selector)), box = null;
+        nodes.forEach(function (n) {
+          var at = inLine(n, line), x = at.x, y = at.y;
+          if (kind === "arco" && n.parentNode && n.parentNode.classList.contains("pl-seat") && arcBoxEl) {
+            var seat = n.parentNode, u = ((seat.offsetLeft - arcBoxEl.offsetLeft) + seat.offsetWidth / 2 - arcBoxEl.offsetWidth / 2) / (W / 2);
+            y += u * u * H * 0.22 - H * 0.04; /* seat arc drop, applied after fit */
+          }
+          if (!box) box = { x0: x, y0: y, x1: x + n.offsetWidth, y1: y + n.offsetHeight };
+          else {
+            box.x0 = Math.min(box.x0, x); box.y0 = Math.min(box.y0, y);
+            box.x1 = Math.max(box.x1, x + n.offsetWidth); box.y1 = Math.max(box.y1, y + n.offsetHeight);
+          }
         });
+        if (box) { box.w = box.x1 - box.x0; box.h = box.y1 - box.y0; }
+        return box;
+      }
+      /* Centre the visual weight on the optical centre. The base
+         translate adds under every composite:"add" entrance, alive,
+         hold and exit move, so the composition stays centred through
+         the whole animation instead of only at rest. */
+      function centre(box, target, lim) {
+        if (!box || !target) return;
+        lim = lim || 0.08;
+        var dx = clamp(W / 2 - (box.x0 + box.x1) / 2, -W * lim, W * lim);
+        var dy = clamp(H / 2 - (box.y0 + box.y1) / 2, -H * lim, H * lim);
+        target.style.translate = (Math.abs(dx) > 2 || Math.abs(dy) > 2)
+          ? dx.toFixed(1) + "px " + dy.toFixed(1) + "px" : "";
+      }
+      if (kind === "gigante") {
+        /* One common height for the whole phrase: short words no longer
+           tower over long ones. Reads are batched before writes. */
+        var giantNodes = Array.from(line.querySelectorAll(".pl-w"));
+        giantNodes.forEach(function (n) { n.style.fontSize = "100px"; });
+        var widths = giantNodes.map(function (n) { return Math.max(1, n.offsetWidth); });
+        var common = H * 0.52 / 1.14; /* breath 1.038 x alive 1.005 x camera 1.09 reserve */
+        giantNodes.forEach(function (n, i) {
+          var peak = parseFloat(n.dataset.peak || "1.11");
+          common = Math.min(common, 100 * W * 0.88 / (widths[i] * peak));
+        });
+        giantNodes.forEach(function (n) { n.style.fontSize = common + "px"; });
         return;
       }
       if (kind === "manifesto") {
         var rows = Array.from(line.querySelectorAll(".pl-row"));
-        var sizes = rows.map(function (r) { r.style.fontSize = "100px"; return Math.min(100 * W * 0.86 / r.offsetWidth, H * 0.36); });
-        var total = sizes.reduce(function (a, b) { return a + b * 1.04; }, 0), k = Math.min(1, H * 0.92 / total);
+        /* Reserve for the row drift (scale 1.03), camera (1.09), alive
+           and chorus swell on top: a row fitted to the full line width
+           used to cross the screen edge once everything stacked. */
+        rows.forEach(function (r) { r.style.fontSize = "100px"; });
+        /* A one-row manifesto is a protagonist line, not a poster block:
+           use the empty frame. Multi-row values are unchanged. */
+        var oneRow = rows.length === 1;
+        var sizes = rows.map(function (r) { return Math.min(100 * W * (oneRow ? 0.92 : 0.72) / r.offsetWidth, H * (oneRow ? 0.48 : 0.29)); });
+        var total = sizes.reduce(function (a, b) { return a + b * 1.04; }, 0), k = Math.min(1, H * (oneRow ? 0.76 : 0.64) / total);
         rows.forEach(function (r, i) { r.style.fontSize = sizes[i] * k + "px"; });
+        /* No centre() write on the line: inline translate is suppressed
+           by the replace entrance and reappears in one step at its end,
+           and drops instantly at exit start. Reference has no offset. */
         return;
       }
       var box = line.querySelector(".pl-front, .pl-page, .pl-arc") || line;
-      var lo = 16, hi = Math.min(H * 0.34, holder.clientWidth * (kind === "arco" ? 0.11 : 0.16));
+      var lo = 16, hi = Math.min(H * 0.38, holder.clientWidth * (kind === "arco" ? 0.13 : 0.19));
+      /* Fit the whole wrapped composition, not just the tallest stack
+         and the widest single word: a row that fills the line exactly
+         is pushed past the edge by camera + alive + chorus scale. */
+      var maxW = W * (kind === "prospettiva" ? 0.74 : kind === "karaoke" || kind === "arco" ? 0.82 : 0.84), maxH = H * (kind === "prospettiva" ? 0.52 : 0.66); /* cumulative camera/alive/chorus reserve */ /* fiume/tunnel front stays protagonist over its backdrop */
       for (var i = 0; i < 9; i++) {
         var mid = (lo + hi) / 2;
         line.style.fontSize = mid + "px";
-        var tall = box === line ? Array.from(line.querySelectorAll(".pl-w")).reduce(function (m, n) { return Math.max(m, n.offsetTop + n.offsetHeight); }, 0) -
-          Math.min.apply(null, Array.from(line.querySelectorAll(".pl-w"), function (n) { return n.offsetTop; })) : box.offsetHeight;
-        var wide = Array.from(line.querySelectorAll(".pl-w")).every(function (n) { return n.offsetWidth <= W * 0.9; });
-        if (tall <= H * (kind === "prospettiva" ? 0.8 : 0.72) && wide && (kind !== "arco" || box.scrollWidth <= W)) lo = mid; else hi = mid;
+        var cb = contentBox(".pl-w");
+        var wide = fitNodes.every(function (n) { return n.offsetWidth <= W * (kind === "prospettiva" ? 0.68 : 0.82); });
+        if (cb && cb.w <= maxW && cb.h <= maxH && wide) lo = mid; else hi = mid;
       }
       line.style.fontSize = lo + "px";
+      /* Wrap changes can make the search non-monotonic: verify the
+         final box and shrink until it truly fits, emoji included. */
+      for (var guard = 0; guard < 4; guard++) {
+        var fin = contentBox(".pl-w");
+        if (!fin || (fin.w <= maxW && fin.h <= maxH)) break;
+        lo *= Math.min(maxW / fin.w, maxH / fin.h) * 0.98;
+        line.style.fontSize = lo + "px";
+      }
+      /* Same one-row protagonist boost as the plain fit, scaled
+         analytically from the verified resting box before paint.
+         Karaoke/fiume/tunnel/arco: box 0.82-0.84 -> 0.94 of the line,
+         height 0.66 -> 0.78, cap 0.38H/0.19W -> 0.54H/0.27W (arco
+         0.13W -> 0.19W); no chorus pulse here, so camera x alive peaks
+         near 87% of viewport width. Prospettiva keeps more reserve for
+         its page scale/tilt/translate: box 0.74 -> 0.88, height
+         0.52 -> 0.66, cap 0.38H/0.19W -> 0.52H/0.27W. A phrase that rests on more
+         than one row keeps the baseline fit exactly; verification can
+         only shrink back toward it, never wrap or settle. */
+      fin = contentBox(".pl-w");
+      if (fin && fin.w > 0 && fin.h > 0) {
+        var rowTops = [], widestWord = 0;
+        fitNodes.forEach(function (n) {
+          var at = inLine(n, line);
+          widestWord = Math.max(widestWord, n.offsetWidth);
+          if (!rowTops.some(function (top) { return Math.abs(top - at.y) < Math.max(2, lo * 0.25); })) rowTops.push(at.y);
+        });
+        if (rowTops.length === 1) {
+          var baseLo = lo;
+          var boostMaxW = W * (kind === "prospettiva" ? 0.88 : 0.94);
+          var boostMaxH = H * (kind === "prospettiva" ? 0.66 : 0.78);
+          var boostCap = Math.min(H * (kind === "prospettiva" ? 0.52 : 0.54),
+            holder.clientWidth * (kind === "arco" ? 0.19 : 0.27));
+          var boostWordW = W * (kind === "prospettiva" ? 0.86 : 0.94);
+          var boostScale = Math.min(boostCap / lo, boostMaxW / fin.w,
+            boostMaxH / fin.h, boostWordW / Math.max(1, widestWord));
+          if (boostScale > 1.01) {
+            lo *= boostScale;
+            line.style.fontSize = lo + "px";
+            fin = contentBox(".pl-w");
+            for (var boostGuard = 0; boostGuard < 4 && fin &&
+                (fin.w > boostMaxW * 1.01 || fin.h > boostMaxH * 1.01); boostGuard++) {
+              lo *= 0.98;
+              line.style.fontSize = lo + "px";
+              fin = contentBox(".pl-w");
+            }
+            /* Re-check the row count at the boosted size: flex wrap
+               must not turn the protagonist line into two rows. */
+            var boostedTops = [];
+            fitNodes.forEach(function (n) {
+              var at = inLine(n, line);
+              if (!boostedTops.some(function (top) { return Math.abs(top - at.y) < Math.max(2, lo * 0.25); })) boostedTops.push(at.y);
+            });
+            if (lo < baseLo || boostedTops.length !== 1) {
+              lo = baseLo;
+              line.style.fontSize = lo + "px";
+            }
+          }
+        }
+      }
       if (kind === "arco") {
         var seats = Array.from(line.querySelectorAll(".pl-seat"));
         var cx = box.offsetWidth / 2;
-        seats.forEach(function (s) {
-          var u = (s.offsetLeft + s.offsetWidth / 2 - cx) / (W / 2);
-          s.style.transform = "translateY(" + (u * u * H * 0.22 - H * 0.04).toFixed(1) + "px) rotate(" + (u * 17).toFixed(2) + "deg)";
+        seats.forEach(function (seat) {
+          var u = ((seat.offsetLeft - box.offsetLeft) + seat.offsetWidth / 2 - cx) / (W / 2); /* seat coords are line-relative */
+          seat.style.transform = "translateY(" + (u * u * H * 0.22 - H * 0.04).toFixed(1) + "px) rotate(" + (u * 17).toFixed(2) + "deg)";
         });
       }
+      /* Prospettiva settles its last word on the centre itself, and
+         fiume/tunnel keep their front block centred by flex: only the
+         plain wrapped compositions (karaoke, arco) need the nudge. */
+      if (kind === "karaoke") { /* no line centre offset: see manifesto note */ }
+      else if (kind === "arco") centre(contentBox(".pl-w"), box);
     }
 
     /* ---------- soft blink on the edges at the start of a chorus ---------- */
     function plusEdge(strong) {
       if (!settings.stageBlink || reducedMotionQuery.matches) return;
       var edge = $("plusEdge");
+      /* Start from the current opacity: cancelling a running swell
+         dropped the edge glow to zero in one frame. */
+      var edgeNow = parseFloat(getComputedStyle(edge).opacity) || 0;
       edge.getAnimations().forEach(function (a) { a.cancel(); });
-      /* two slow swells on the border only, never the whole screen */
-      edge.animate([{ opacity: 0 }, { opacity: strong ? 0.85 : 0.5, offset: 0.18 }, { opacity: 0.12, offset: 0.45 },
+      edge.animate([{ opacity: edgeNow }, { opacity: strong ? 0.85 : 0.5, offset: 0.18 }, { opacity: 0.12, offset: 0.45 },
         { opacity: strong ? 0.7 : 0.4, offset: 0.64 }, { opacity: 0 }], { duration: 1900, easing: "ease-in-out" });
     }
 
@@ -704,6 +1003,7 @@
       var dt = sky.last ? Math.min((now - sky.last) / 1000, 0.1) : 0.033;
       sky.last = now;
       var switching = sky.mode && settings.skyMode !== "off" && sky.mode !== settings.skyMode;
+      if (settings.layout === "stage") sky.a = 0; /* Player sky never fades through Scena */
       sky.a += ((skyWanted() && !switching ? 1 : 0) - sky.a) * (1 - Math.exp(-dt * (switching ? 5 : 2)));
       /* the old sky has faded out: now the new one can come in */
       if (settings.skyMode !== "off" && (!sky.mode || (switching && sky.a < 0.03))) sky.mode = settings.skyMode;
@@ -713,16 +1013,18 @@
       sky.pulse *= Math.exp(-dt * 1.3);
       sky.glow += (sky.pulse - sky.glow) * (1 - Math.exp(-dt * 4));
       sky.t += dt * sky.speed * (1 + sky.glow * 0.7);
-      var cv = sky.canvas, w = Math.round(cv.clientWidth / 2), h = Math.round(cv.clientHeight / 2);
+      var cv = sky.canvas;
+      if (!cv._w || (cv._n = (cv._n || 0) + 1) > 120) { cv._n = 0; cv._w = Math.round(cv.clientWidth / 2); cv._h = Math.round(cv.clientHeight / 2); }
+      var w = cv._w, h = cv._h;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       var c = cv.getContext("2d"), t = sky.t, col = S.accent || "#1ed760";
       c.clearRect(0, 0, w, h);
       if (sky.a > 0.01) {
         /* a soft light in the colour of the cover, wandering behind it all */
         var gx = w * (0.5 + 0.3 * Math.sin(t * 0.11)), gy = h * (0.5 + 0.28 * Math.sin(t * 0.083 + 2));
-        var halo = c.createRadialGradient(gx, gy, 0, gx, gy, w * (0.38 + sky.glow * 0.08));
-        halo.addColorStop(0, col); halo.addColorStop(1, col + "00");
-        c.globalAlpha = sky.a * (0.07 + sky.glow * 0.09); c.fillStyle = halo; c.fillRect(0, 0, w, h);
+        var hr = w * (0.38 + sky.glow * 0.08);
+        c.globalAlpha = sky.a * (0.07 + sky.glow * 0.09);
+        c.drawImage(glowSprite(), gx - hr, gy - hr, hr * 2, hr * 2); /* cached sprite, no gradient per frame */
         c.globalAlpha = sky.a;
         if (sky.mode === "stelle") {
           stars(c, w, h, t, 150, 61, 0.002, 1.3);
@@ -744,9 +1046,10 @@
           });
         } else if (sky.mode === "aurora") {
           stars(c, w, h * 0.7, t, 60, 71, 0.001, 1);
+          var auroraCols = ["80,255,170", "90,180,255", "190,110,255"];
           for (var b = 0; b < 3; b++) for (var u = 0; u <= 36; u++) {
             var v = u / 36, y0 = h * (0.2 + b * 0.16 + 0.1 * Math.sin(v * 4 + t * 0.2 + b * 2) + 0.04 * Math.sin(v * 11 - t * 0.3));
-            sceneGlow(c, v * w, y0, w * 0.04, h * 0.2, ["80,255,170", "90,180,255", "190,110,255"][b], 0.09 + 0.05 * Math.sin(v * 15 + t * 0.6 + b));
+            sceneGlow(c, v * w, y0, w * 0.04, h * 0.2, auroraCols[b], 0.09 + 0.05 * Math.sin(v * 15 + t * 0.6 + b));
           }
         } else {
           c.strokeStyle = col; c.lineWidth = 1;
@@ -833,12 +1136,19 @@
         var step = event.target.closest("[data-sync-step]");
         if (step) setSync(settings.syncOffsetMs + Number(step.dataset.syncStep));
       }, true);
-      $("syncDefault").addEventListener("click", function () { setSync(DEFAULT_SYNC_OFFSET_MS); });
-      $("syncBarOpen").addEventListener("click", function () { toggleSettings(false); showBar(true); });
+      document.querySelectorAll(".sync-bar-open").forEach(function (b) {
+        b.addEventListener("click", function () { toggleSettings(false); showBar(true); });
+      });
+      document.querySelectorAll(".sync-tab-open").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var tab = document.querySelector('#settings [data-tab="sync"]');
+          if (tab) tab.click();
+        });
+      });
       $("syncBarClose").addEventListener("click", closeBar);
       document.addEventListener("keydown", function (event) {
         if (event.target.matches("input[type=text], textarea") || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.key === "," || event.key === ".") { setSync(settings.syncOffsetMs + (event.key === "," ? -100 : 100)); showBar(false); }
+        if (event.key === "," || event.key === ".") { toggleSettings(false); setSync(settings.syncOffsetMs + (event.key === "," ? -100 : 100)); showBar(false); }
         else if (event.key === "Escape" && bar.classList.contains("on")) { event.stopImmediatePropagation(); closeBar(); }
       }, true);
 
@@ -847,7 +1157,7 @@
         render.apply(this, arguments);
         buttons.forEach(function (p) { p[1].setAttribute("aria-checked", settings[p[0]] ? "true" : "false"); });
         appEl.classList.toggle("blink-on", settings.stageBlink);
-        skyChips.forEach(function (b) { b.classList.toggle("sel", b.dataset.sky === settings.skyMode); });
+        skyChips.forEach(function (b) { var on = b.dataset.sky === settings.skyMode; b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
         plusSky();
       };
       document.addEventListener("visibilitychange", plusSky);
